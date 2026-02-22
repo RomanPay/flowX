@@ -4,6 +4,7 @@ import { Container, jsx } from '@/engine/jsx'
 import { parseSvgGraphics, renderParsedSvgGraphics } from '@/components/svg'
 import { Graphics, Rectangle, Text, Texture, TilingSprite } from 'pixi.js'
 import { AssetKeys } from '@/assets/AssetKeys'
+import gsap from 'gsap'
 
 interface SvgPreviewProps {
 	x: number
@@ -33,13 +34,15 @@ const HINT_PATTERN_OPACITY = 1
 const SELECTED_RING = 0xffdf55
 const DESIGN_SAFE_SIZE = 1080
 const CONTENT_PADDING = 44
-const BOARD_PALETTE_GAP = 68
-const PALETTE_VIEWPORT_HEIGHT = 116
-const PALETTE_ITEM_RADIUS = 36
-const PALETTE_ITEM_SPACING = 92
-const PALETTE_SIDE_PADDING = 20
+const BOARD_PALETTE_GAP = 18
+const PALETTE_VIEWPORT_HEIGHT = 162
+const PALETTE_ITEM_RADIUS = 50
+const PALETTE_ITEM_SPACING = 118
+const PALETTE_SIDE_PADDING = 24
 const HINT_ZONE_ALPHA = 0
 const DEFAULT_ZONE_ALPHA = 1
+const FILL_REVEAL_DURATION = 0.28
+const FILL_REVEAL_MIN_RADIUS = 14
 
 function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value))
@@ -244,6 +247,24 @@ function createBoardUnderlay(): Container {
 	return bg
 }
 
+function distanceToFarthestCorner(
+	x: number,
+	y: number,
+	bounds: { x: number; y: number; width: number; height: number },
+): number {
+	const left = bounds.x
+	const right = bounds.x + bounds.width
+	const top = bounds.y
+	const bottom = bounds.y + bounds.height
+
+	return Math.max(
+		Math.hypot(x - left, y - top),
+		Math.hypot(x - right, y - top),
+		Math.hypot(x - left, y - bottom),
+		Math.hypot(x - right, y - bottom),
+	)
+}
+
 export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const rendered = renderParsedSvgGraphics(createPaintedDoc())
 	const overlayRendered = renderParsedSvgGraphics(createOverlayDoc())
@@ -271,8 +292,67 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		entry.shape.style.fill !== null && !autoPaintedIndices.has(entry.index)
 	)
 	const paintState = new Map<number, boolean>()
+	const paintInProgress = new Set<number>()
+	const activeRevealTweens = new Set<gsap.core.Tween>()
+	const activeRevealMasks = new Set<Graphics>()
 	for (const index of autoPaintedIndices) {
 		paintState.set(index, true)
+	}
+
+	const animateFillReveal = (
+		paintTarget: Graphics,
+		globalX: number,
+		globalY: number,
+		onComplete?: () => void,
+	) => {
+		const localPoint = paintTarget.toLocal({
+			x: globalX,
+			y: globalY,
+		})
+		const bounds = paintTarget.getLocalBounds()
+		const targetRadius = Math.max(
+			FILL_REVEAL_MIN_RADIUS,
+			distanceToFarthestCorner(localPoint.x, localPoint.y, bounds) + 2,
+		)
+		const revealMask = new Graphics()
+		const state = { radius: FILL_REVEAL_MIN_RADIUS }
+
+		revealMask.eventMode = 'none'
+		paintTarget.addChild(revealMask)
+		paintTarget.mask = revealMask
+		activeRevealMasks.add(revealMask)
+
+		const redrawMask = () => {
+			revealMask
+				.clear()
+				.circle(localPoint.x, localPoint.y, Math.max(FILL_REVEAL_MIN_RADIUS, state.radius))
+				.fill(0xffffff)
+		}
+
+		const cleanup = () => {
+			if (paintTarget.mask === revealMask) {
+				paintTarget.mask = null
+			}
+			if (!revealMask.destroyed) {
+				revealMask.destroy()
+			}
+			activeRevealMasks.delete(revealMask)
+		}
+
+		redrawMask()
+		const tween = gsap.to(state, {
+			radius: targetRadius,
+			duration: FILL_REVEAL_DURATION,
+			ease: 'sine.out',
+			onUpdate: redrawMask,
+			onComplete: () => {
+				cleanup()
+				activeRevealTweens.delete(tween)
+				onComplete?.()
+			},
+		})
+
+		activeRevealTweens.add(tween)
 	}
 
 	const paletteMap = new Map<number, PaletteEntry>()
@@ -291,7 +371,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				text: '0',
 				style: {
 					fontFamily: 'Arial',
-					fontSize: 22,
+					fontSize: 30,
 					fill: 0xffffff,
 					fontWeight: '700',
 				},
@@ -311,7 +391,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 	paletteOrder.sort((a, b) => b.total - a.total)
 	let selectedColor = paletteOrder[0]?.color
-	const paletteViewportWidth = DESIGN_SAFE_SIZE - CONTENT_PADDING * 2
+	const paletteViewportWidth = parsedSvg.viewBox.width
 	const firstPaletteItemCenterX = PALETTE_SIDE_PADDING + PALETTE_ITEM_RADIUS
 	const paletteTrackWidth = paletteOrder.length > 0
 		? PALETTE_SIDE_PADDING * 2 + PALETTE_ITEM_RADIUS * 2 +
@@ -334,8 +414,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			}}
 		>
 			{underlay}
-			{rendered.root}
 			{hintPatternBoard}
+			{rendered.root}
 			{overlayRendered.root}
 			{lineRendered.root}
 		</Container>
@@ -373,8 +453,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			PALETTE_VIEWPORT_HEIGHT,
 		)
 		.fill({
-			color: 0x727272,
-			alpha: 0.55,
+			color: 0x6f6f72,
+			alpha: 0.78,
 		})
 	paletteContainer.addChild(paletteBackground)
 
@@ -410,7 +490,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				.circle(0, 0, PALETTE_ITEM_RADIUS)
 				.stroke({
 					color: selectedColor === palette.color ? SELECTED_RING : 0x344050,
-					width: selectedColor === palette.color ? 6 : 3,
+					width: selectedColor === palette.color ? 8 : 4,
 					alpha: selectedColor === palette.color ? 1 : 0.8,
 				})
 		}
@@ -490,6 +570,18 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				continue
 			}
 
+			if (paintInProgress.has(entry.index)) {
+				entry.graphics.visible = false
+				entry.graphics.eventMode = 'none'
+				if (hintMaskTarget) {
+					hintMaskTarget.visible = true
+				}
+				if (paintTarget) {
+					paintTarget.visible = true
+				}
+				continue
+			}
+
 			const hasColorRemaining = (paletteMap.get(sourceColor)?.remaining ?? 0) > 0
 			const isSelectable = selectedColor === sourceColor && hasColorRemaining
 
@@ -550,7 +642,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			.circle(0, 0, PALETTE_ITEM_RADIUS)
 			.stroke({
 				color: 0x344050,
-				width: 3,
+				width: 4,
 				alpha: 0.8,
 			})
 
@@ -684,8 +776,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 		entry.graphics.eventMode = 'static'
 		entry.graphics.cursor = 'pointer'
-		entry.graphics.onpointerdown = () => {
-			if (paintState.get(entry.index)) {
+		entry.graphics.onpointerdown = (event) => {
+			if (paintState.get(entry.index) || paintInProgress.has(entry.index)) {
 				return
 			}
 			if (selectedColor === undefined) {
@@ -696,35 +788,70 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				return
 			}
 
-			paintState.set(entry.index, true)
-			entry.graphics.visible = false
+			paintInProgress.add(entry.index)
 			entry.graphics.eventMode = 'none'
+			if (hintMaskTarget) {
+				hintMaskTarget.visible = true
+			}
 			const paintTarget = rendered.entries[entry.index]?.graphics
+			const finalizePaint = () => {
+				paintInProgress.delete(entry.index)
+				if (paintState.get(entry.index)) {
+					return
+				}
+				paintState.set(entry.index, true)
+				entry.graphics.visible = false
+				entry.graphics.eventMode = 'none'
+				if (hintMaskTarget) {
+					hintMaskTarget.visible = false
+				}
+
+				const palette = paletteMap.get(sourceColor)
+				if (palette) {
+					palette.remaining = Math.max(0, palette.remaining - 1)
+				}
+
+				updatePaletteCounters()
+				if (palette && palette.remaining <= 0 && selectedColor === sourceColor) {
+					selectNextAvailableColor()
+				} else {
+					updateSelectableZonesHighlight()
+				}
+
+				const totalPainted = paintState.size
+				const totalFillZones = paintableEntries.length + autoPaintedIndices.size
+				if (totalPainted >= totalFillZones) {
+					console.log('[SvgPreview] Coloring complete')
+				}
+			}
+
 			if (paintTarget) {
 				paintTarget.visible = true
-			}
-			const palette = paletteMap.get(sourceColor)
-			if (palette) {
-				palette.remaining = Math.max(0, palette.remaining - 1)
-			}
-
-			updatePaletteCounters()
-			if (palette && palette.remaining <= 0 && selectedColor === sourceColor) {
-				selectNextAvailableColor()
+				animateFillReveal(
+					paintTarget,
+					event.global.x,
+					event.global.y,
+					finalizePaint,
+				)
 			} else {
-				updateSelectableZonesHighlight()
-			}
-
-			const totalPainted = paintState.size
-			const totalFillZones = paintableEntries.length + autoPaintedIndices.size
-			if (totalPainted >= totalFillZones) {
-				console.log('[SvgPreview] Coloring complete')
+				finalizePaint()
 			}
 		}
 	}
 
 	root.on('removed', () => {
 		paintState.clear()
+		paintInProgress.clear()
+		for (const tween of activeRevealTweens) {
+			tween.kill()
+		}
+		activeRevealTweens.clear()
+		for (const mask of activeRevealMasks) {
+			if (!mask.destroyed) {
+				mask.destroy()
+			}
+		}
+		activeRevealMasks.clear()
 	})
 
 	updateSelectableZonesHighlight()
