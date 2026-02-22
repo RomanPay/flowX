@@ -1,0 +1,173 @@
+{
+	"frames": {
+		"Shelf": {
+			"frame": {
+				"x": 3,
+				"y": 442,
+				"w": 344,
+				"h": 269
+			},
+			"rotated": true,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 344,
+				"h": 269
+			},
+			"sourceSize": {
+				"w": 344,
+				"h": 269
+			}
+		},
+		"ShelfLight": {
+			"frame": {
+				"x": 193,
+				"y": 3,
+				"w": 344,
+				"h": 269
+			},
+			"rotated": true,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 344,
+				"h": 269
+			},
+			"sourceSize": {
+				"w": 344,
+				"h": 269
+			}
+		},
+		"ShelfLight_old": {
+			"frame": {
+				"x": 276,
+				"y": 425,
+				"w": 344,
+				"h": 269
+			},
+			"rotated": true,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 344,
+				"h": 269
+			},
+			"sourceSize": {
+				"w": 344,
+				"h": 269
+			}
+		},
+		"shut_base": {
+			"frame": {
+				"x": 3,
+				"y": 790,
+				"w": 344,
+				"h": 226
+			},
+			"rotated": false,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 344,
+				"h": 226
+			},
+			"sourceSize": {
+				"w": 344,
+				"h": 226
+			}
+		},
+		"shut_sign": {
+			"frame": {
+				"x": 351,
+				"y": 773,
+				"w": 247,
+				"h": 171
+			},
+			"rotated": true,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 247,
+				"h": 171
+			},
+			"sourceSize": {
+				"w": 247,
+				"h": 171
+			}
+		},
+		"sound_off": {
+			"frame": {
+				"x": 269,
+				"y": 351,
+				"w": 44,
+				"h": 70
+			},
+			"rotated": false,
+			"trimmed": true,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 1,
+				"w": 44,
+				"h": 70
+			},
+			"sourceSize": {
+				"w": 80,
+				"h": 72
+			}
+		},
+		"sound_on": {
+			"frame": {
+				"x": 193,
+				"y": 351,
+				"w": 80,
+				"h": 72
+			},
+			"rotated": true,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 80,
+				"h": 72
+			},
+			"sourceSize": {
+				"w": 80,
+				"h": 72
+			}
+		},
+		"ui_hand": {
+			"frame": {
+				"x": 3,
+				"y": 3,
+				"w": 186,
+				"h": 435
+			},
+			"rotated": false,
+			"trimmed": true,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 3,
+				"w": 186,
+				"h": 435
+			},
+			"sourceSize": {
+				"w": 191,
+				"h": 438
+			}
+		}
+	},
+	"meta": {
+		"image": "ui",
+		"format": "RGBA8888",
+		"size": {
+			"w": 1024,
+			"h": 1024
+		},
+		"scale": "1"
+	}
+}

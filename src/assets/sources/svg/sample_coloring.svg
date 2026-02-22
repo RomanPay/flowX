@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+	<rect id="bg" x="0" y="0" width="1200" height="1200" fill="#f2f5f7"/>
+	<g id="cluster_left" transform="translate(80,40)">
+		<path id="left_path" d="M180 220 C 120 240, 90 330, 130 390 C 170 450, 250 470, 310 430 C 370 390, 390 310, 350 255 C 310 200, 240 190, 180 220 Z" fill="#d9dde1" stroke="#2f3b45" stroke-width="8"/>
+		<circle id="left_circle" cx="260" cy="650" r="120" fill="#d4dae0" stroke="#2f3b45" stroke-width="8"/>
+		<polygon id="left_polygon" points="120,880 240,760 360,870 320,1020 160,1040" fill="#cbd2d9" stroke="#2f3b45" stroke-width="8"/>
+	</g>
+	<g id="cluster_right" transform="translate(620,120) rotate(-3 220 420)">
+		<rect id="right_rect" x="40" y="120" width="360" height="260" rx="28" fill="#d9dde1" stroke="#2f3b45" stroke-width="8"/>
+		<ellipse id="right_ellipse" cx="220" cy="610" rx="180" ry="110" fill="#cfd6de" stroke="#2f3b45" stroke-width="8"/>
+		<polyline id="right_line" points="60,870 160,770 270,840 380,750" fill="none" stroke="#2f3b45" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+	</g>
+</svg>

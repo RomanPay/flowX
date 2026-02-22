@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<title>Playable Ad</title>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="initial-scale=1, maximum-scale=1, minimum-scale=1, width=device-width, height=device-height, viewport-fit=cover, user-scalable=no"
+		>
+		<meta name="mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="ad.orientation" content="portrait,landscape">
+		<meta name="area.size" content="width=320,height=480">
+		<meta name="ad.size" content="width=320,height=480">
+
+		<style>
+			body {
+				margin: 0;
+				padding: 0;
+				width: 100%;
+				height: 100vh;
+				overflow: hidden !important;
+				background: #000000;
+			}
+			html, * {
+				user-select: none !important;
+				touch-action: none !important;
+			}
+		</style>
+
+		<script type="module">
+			import { provides, ServiceNames } from './engine/Injection.ts'
+
+			import MainAssetBundle from './assets/AssetBundle.Main.ts'
+			provides({
+				provide: ServiceNames.ASSET_BUNDLE,
+				useValue: MainAssetBundle,
+				multi: true,
+			})
+			import SfxAssetBundle from './assets/AssetBundle.Sfx.ts'
+			provides({
+				provide: ServiceNames.ASSET_BUNDLE,
+				useValue: SfxAssetBundle,
+				multi: true,
+			})
+
+			import { GameModel } from './engine/GameModel.ts'
+			provides(GameModel)
+
+			import { SoundPlayer } from './engine/services/audio/SoundPlayer.ts'
+			import { HowlerSoundPlayer } from './engine/services/audio/HowlerSoundPlayer.ts'
+			provides(HowlerSoundPlayer)
+
+			import { SoundManager } from './engine/services/audio/SoundManager.ts'
+			provides({
+				provide: SoundManager,
+				useValue: new SoundManager(),
+			})
+
+			// import { VisibilityManager } from './engine/services/visibility/VisibilityManager.ts'
+			// provides({
+			// 	provide: VisibilityManager,
+			// 	useValue: new VisibilityManager(),
+			// })
+
+			import { BrowserHandler } from './engine/services/platform/BrowserHandler.ts'
+			provides(BrowserHandler)
+		</script>
+		<script type="module" src="./index.ts"></script>
+	</head>
+
+	<body
+		ondragstart="return false;"
+		ondrop="return false;"
+	>
+	</body>
+</html>

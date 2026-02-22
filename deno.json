@@ -1,0 +1,42 @@
+{
+	"fmt": {
+		"useTabs": true,
+		"semiColons": false,
+		"singleQuote": true,
+		"exclude": [
+			"**/*.md",
+			"src/assets/dist/",
+			"src/assets/sources/"
+		]
+	},
+	"lint": {
+		"rules": {
+			"tags": ["recommended"],
+			"exclude": [
+				"no-sloppy-imports",
+				"no-explicit-any"
+			]
+		}
+	},
+	"compilerOptions": {
+		"lib": [
+			"dom",
+			"deno.ns"
+		],
+		"strict": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noFallthroughCasesInSwitch": true,
+		"strictPropertyInitialization": false,
+		"jsxFactory": "jsx",
+		"jsx": "react"
+	},
+	"imports": {
+		"@/": "./src/",
+		"@/assets": "./src/assets",
+		"@/engine": "./src/engine",
+		"@/components": "./src/components",
+		"@/scenes": "./src/scenes"
+	},
+	"unstable": ["sloppy-imports"]
+}

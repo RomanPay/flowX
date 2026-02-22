@@ -1,0 +1,676 @@
+{
+    "assets": [
+        {
+            "name": "Music_BG",
+            "outFileName": "Music_BG.mp4",
+            "hash": "1fa5e3",
+            "bundle": "sfx",
+            "loadParser": "sound",
+            "metadata": {
+                "volume": 2,
+                "persist": true,
+                "loop": true,
+                "format": "mp4"
+            },
+            "pipeline": {
+                "ffmpeg": {
+                    "codec": "aac",
+                    "format": "mp4",
+                    "bitrate": 60,
+                    "_trimEnd": 40
+                }
+            }
+        },
+        {
+            "name": "merge",
+            "outFileName": "merge.mp4",
+            "hash": "aca38d",
+            "bundle": "sfx",
+            "loadParser": "sound",
+            "metadata": {
+                "volume": 2,
+                "persist": false,
+                "loop": false,
+                "format": "mp4"
+            },
+            "pipeline": {
+                "ffmpeg": {
+                    "codec": "aac",
+                    "format": "mp4",
+                    "bitrate": 60
+                }
+            }
+        },
+        {
+            "name": "Shutter_sound_1",
+            "outFileName": "Shutter_sound_1.mp4",
+            "hash": "b31092",
+            "bundle": "sfx",
+            "loadParser": "sound",
+            "metadata": {
+                "volume": 2,
+                "persist": false,
+                "loop": false,
+                "format": "mp4"
+            },
+            "pipeline": {
+                "ffmpeg": {
+                    "codec": "aac",
+                    "format": "mp4",
+                    "bitrate": 60
+                }
+            }
+        },
+        {
+            "name": "Shutter_sound_2",
+            "outFileName": "Shutter_sound_2.mp4",
+            "hash": "e20c50",
+            "bundle": "sfx",
+            "loadParser": "sound",
+            "metadata": {
+                "volume": 2,
+                "persist": false,
+                "loop": false,
+                "format": "mp4"
+            },
+            "pipeline": {
+                "ffmpeg": {
+                    "codec": "aac",
+                    "format": "mp4",
+                    "bitrate": 60
+                }
+            }
+        },
+        {
+            "name": "tap",
+            "outFileName": "tap.mp4",
+            "hash": "27bca4",
+            "bundle": "sfx",
+            "loadParser": "sound",
+            "metadata": {
+                "volume": 2,
+                "persist": false,
+                "loop": false,
+                "format": "mp4"
+            },
+            "pipeline": {
+                "ffmpeg": {
+                    "codec": "aac",
+                    "format": "mp4",
+                    "bitrate": 60
+                }
+            }
+        },
+        {
+            "name": "Element_Backpack_1_1",
+            "outFileName": "Element_Backpack_1_1.png",
+            "hash": "b24874",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Backpack_1_2",
+            "outFileName": "Element_Backpack_1_2.png",
+            "hash": "1c7f9a",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Backpack_1_3",
+            "outFileName": "Element_Backpack_1_3.png",
+            "hash": "bd254c",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Chocolate_1_1",
+            "outFileName": "Element_Chocolate_1_1.png",
+            "hash": "b6f9b3",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Chocolate_1_2",
+            "outFileName": "Element_Chocolate_1_2.png",
+            "hash": "f404de",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Chocolate_1_3",
+            "outFileName": "Element_Chocolate_1_3.png",
+            "hash": "de4769",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Cocktail_1_1",
+            "outFileName": "Element_Cocktail_1_1.png",
+            "hash": "96b24d",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Cocktail_1_2",
+            "outFileName": "Element_Cocktail_1_2.png",
+            "hash": "fbd881",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Cocktail_1_3",
+            "outFileName": "Element_Cocktail_1_3.png",
+            "hash": "f0f0c1",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Coffee_1_1",
+            "outFileName": "Element_Coffee_1_1.png",
+            "hash": "400592",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Coffee_1_2",
+            "outFileName": "Element_Coffee_1_2.png",
+            "hash": "543dd3",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Coffee_1_3",
+            "outFileName": "Element_Coffee_1_3.png",
+            "hash": "f31f6a",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Coffee_2",
+            "outFileName": "Element_Coffee_2.png",
+            "hash": "e775c1",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Coffee_3",
+            "outFileName": "Element_Coffee_3.png",
+            "hash": "60b545",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Coral_1_1",
+            "outFileName": "Element_Coral_1_1.png",
+            "hash": "5ad5e5",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Coral_1_2",
+            "outFileName": "Element_Coral_1_2.png",
+            "hash": "8fe0af",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Coral_1_3",
+            "outFileName": "Element_Coral_1_3.png",
+            "hash": "0e04cb",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Cream_1_1",
+            "outFileName": "Element_Cream_1_1.png",
+            "hash": "26c2e2",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Cream_1_2",
+            "outFileName": "Element_Cream_1_2.png",
+            "hash": "ad25bd",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Cream_1_3",
+            "outFileName": "Element_Cream_1_3.png",
+            "hash": "64d252",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Fish_1_1",
+            "outFileName": "Element_Fish_1_1.png",
+            "hash": "b01983",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Fish_1_2",
+            "outFileName": "Element_Fish_1_2.png",
+            "hash": "42df51",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Fish_1_3",
+            "outFileName": "Element_Fish_1_3.png",
+            "hash": "2dc9fd",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_FlipFlop_1_1",
+            "outFileName": "Element_FlipFlop_1_1.png",
+            "hash": "8bba3c",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_FlipFlop_1_2",
+            "outFileName": "Element_FlipFlop_1_2.png",
+            "hash": "05aa22",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_FlipFlop_1_3",
+            "outFileName": "Element_FlipFlop_1_3.png",
+            "hash": "5e0d40",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_IceCream_1_1",
+            "outFileName": "Element_IceCream_1_1.png",
+            "hash": "487c20",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_IceCream_1_2",
+            "outFileName": "Element_IceCream_1_2.png",
+            "hash": "8fc592",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_IceCream_1_3",
+            "outFileName": "Element_IceCream_1_3.png",
+            "hash": "3d0e6b",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_IceCream_2_1",
+            "outFileName": "Element_IceCream_2_1.png",
+            "hash": "27625a",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_IceCream_2_2",
+            "outFileName": "Element_IceCream_2_2.png",
+            "hash": "67a89b",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_IceCream_2_3",
+            "outFileName": "Element_IceCream_2_3.png",
+            "hash": "ad9bd3",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Octopus_1_1",
+            "outFileName": "Element_Octopus_1_1.png",
+            "hash": "fd2a7c",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Octopus_1_2",
+            "outFileName": "Element_Octopus_1_2.png",
+            "hash": "865fbb",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Octopus_1_3",
+            "outFileName": "Element_Octopus_1_3.png",
+            "hash": "95e953",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Soda_1_1",
+            "outFileName": "Element_Soda_1_1.png",
+            "hash": "5eb0f0",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Soda_1_2",
+            "outFileName": "Element_Soda_1_2.png",
+            "hash": "1f02bf",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Soda_1_3",
+            "outFileName": "Element_Soda_1_3.png",
+            "hash": "a8de5f",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Suitcase_1_1",
+            "outFileName": "Element_Suitcase_1_1.png",
+            "hash": "65ea80",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Suitcase_1_2",
+            "outFileName": "Element_Suitcase_1_2.png",
+            "hash": "579d0d",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Suitcase_1_3",
+            "outFileName": "Element_Suitcase_1_3.png",
+            "hash": "4e67e6",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Suitcase_2_1",
+            "outFileName": "Element_Suitcase_2_1.png",
+            "hash": "185b3d",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Suitcase_2_2",
+            "outFileName": "Element_Suitcase_2_2.png",
+            "hash": "e3ceab",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "Element_Suitcase_2_3",
+            "outFileName": "Element_Suitcase_2_3.png",
+            "hash": "cd511b",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "tobi_digits_outline_page",
+            "outFileName": "tobi_digits_outline_page.png",
+            "hash": "041e8e",
+            "bundle": "main",
+            "pipeline": {
+                "quantize": {}
+            }
+        },
+        {
+            "name": "anim_drag_atlas",
+            "outFileName": "anim_drag_atlas.png",
+            "hash": "99ad08",
+            "bundle": "main"
+        },
+        {
+            "name": "bg_alpha",
+            "outFileName": "bg_alpha.png",
+            "hash": "f2bbf2",
+            "bundle": "main"
+        },
+        {
+            "name": "debug_camera",
+            "outFileName": "debug_camera.png",
+            "hash": "926b95",
+            "bundle": "main"
+        },
+        {
+            "name": "explosion_particles_atlas",
+            "outFileName": "explosion_particles_atlas.png",
+            "hash": "f622f7",
+            "bundle": "main"
+        },
+        {
+            "name": "FX_Smoke_atlas",
+            "outFileName": "FX_Smoke_atlas.png",
+            "hash": "683b4e",
+            "bundle": "main"
+        },
+        {
+            "name": "aim_drag_sheet",
+            "outFileName": "aim_drag_sheet.json",
+            "hash": "f1364b",
+            "bundle": "main",
+            "loadParser": "sheet",
+            "pipeline": {}
+        },
+        {
+            "name": "explosion_particles_sheet",
+            "outFileName": "explosion_particles_sheet.json",
+            "hash": "e609c5",
+            "bundle": "main",
+            "loadParser": "sheet",
+            "pipeline": {}
+        },
+        {
+            "name": "FX_Smoke_sheet",
+            "outFileName": "FX_Smoke_sheet.json",
+            "hash": "604252",
+            "bundle": "main",
+            "loadParser": "sheet",
+            "pipeline": {}
+        },
+        {
+            "name": "en_US",
+            "outFileName": "en_US.png",
+            "hash": "85b054",
+            "bundle": "main",
+            "additionalKeys": [
+                "Button_continue_EN",
+                "logo",
+                "SORT_THEM",
+                "text_continue",
+                "text_try_again"
+            ],
+            "pipeline": {
+                "texture-packer": {
+                    "sheet": {
+                        "name": "en_US",
+                        "dirPath": "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US",
+                        "files": [
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\Button_continue_EN.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\logo.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\SORT_THEM.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\text_continue.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\text_try_again.png"
+                        ],
+                        "outputTextureFile": "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\dist\\en_US.png",
+                        "outputJsonFile": "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\dist\\en_US_spritesheet.json",
+                        "thisPipeConfig": {},
+                        "pipeline": {
+                            "texture-packer": {},
+                            "quantize": {
+                                "quality": 75
+                            }
+                        },
+                        "template": "default_packer_template.tps"
+                    }
+                },
+                "quantize": {
+                    "quality": 75
+                }
+            }
+        },
+        {
+            "name": "en_US_spritesheet",
+            "outFileName": "en_US_spritesheet.json",
+            "hash": "a9831e",
+            "bundle": "main",
+            "loadParser": "sheet",
+            "pipeline": {}
+        },
+        {
+            "name": "ui",
+            "outFileName": "ui.png",
+            "hash": "449dec",
+            "bundle": "main",
+            "additionalKeys": [
+                "Shelf",
+                "ShelfLight",
+                "ShelfLight_old",
+                "shut_base",
+                "shut_sign",
+                "sound_off",
+                "sound_on",
+                "ui_hand"
+            ],
+            "pipeline": {
+                "texture-packer": {
+                    "sheet": {
+                        "name": "ui",
+                        "dirPath": "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\ui",
+                        "files": [
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\ui\\Shelf.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\ui\\ShelfLight.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\ui\\ShelfLight_old.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\ui\\shut_base.jpg",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\ui\\shut_sign.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\ui\\sound_off.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\ui\\sound_on.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\ui\\ui_hand.png"
+                        ],
+                        "outputTextureFile": "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\dist\\ui.png",
+                        "outputJsonFile": "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\dist\\ui_spritesheet.json",
+                        "thisPipeConfig": {},
+                        "pipeline": {
+                            "texture-packer": {},
+                            "quantize": {
+                                "quality": 100
+                            }
+                        },
+                        "template": "default_packer_template.tps"
+                    }
+                },
+                "quantize": {
+                    "quality": 100
+                }
+            }
+        },
+        {
+            "name": "ui_spritesheet",
+            "outFileName": "ui_spritesheet.json",
+            "hash": "db4e47",
+            "bundle": "main",
+            "loadParser": "sheet",
+            "pipeline": {}
+        },
+        {
+            "name": "tobi_digits_outline",
+            "outFileName": "tobi_digits_outline.txt",
+            "hash": "e188d4",
+            "bundle": "main",
+            "loadParser": "font",
+            "pipeline": {}
+        }
+    ]
+}

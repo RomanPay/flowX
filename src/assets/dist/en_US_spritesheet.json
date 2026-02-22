@@ -1,0 +1,113 @@
+{
+	"frames": {
+		"Button_continue_EN": {
+			"frame": {
+				"x": 118,
+				"y": 1254,
+				"w": 374,
+				"h": 133
+			},
+			"rotated": true,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 374,
+				"h": 133
+			},
+			"sourceSize": {
+				"w": 374,
+				"h": 133
+			}
+		},
+		"logo": {
+			"frame": {
+				"x": 3,
+				"y": 3,
+				"w": 1247,
+				"h": 991
+			},
+			"rotated": true,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 1247,
+				"h": 991
+			},
+			"sourceSize": {
+				"w": 1247,
+				"h": 991
+			}
+		},
+		"SORT_THEM": {
+			"frame": {
+				"x": 3,
+				"y": 1254,
+				"w": 675,
+				"h": 111
+			},
+			"rotated": true,
+			"trimmed": true,
+			"spriteSourceSize": {
+				"x": 2,
+				"y": 5,
+				"w": 675,
+				"h": 111
+			},
+			"sourceSize": {
+				"w": 679,
+				"h": 119
+			}
+		},
+		"text_continue": {
+			"frame": {
+				"x": 3,
+				"y": 1980,
+				"w": 234,
+				"h": 42
+			},
+			"rotated": false,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 234,
+				"h": 42
+			},
+			"sourceSize": {
+				"w": 234,
+				"h": 42
+			}
+		},
+		"text_try_again": {
+			"frame": {
+				"x": 3,
+				"y": 1933,
+				"w": 251,
+				"h": 43
+			},
+			"rotated": false,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 251,
+				"h": 43
+			},
+			"sourceSize": {
+				"w": 251,
+				"h": 43
+			}
+		}
+	},
+	"meta": {
+		"image": "en_US",
+		"format": "RGBA8888",
+		"size": {
+			"w": 1024,
+			"h": 2048
+		},
+		"scale": "1"
+	}
+}

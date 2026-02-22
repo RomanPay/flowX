@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="4096" height="4096" tilewidth="1" tileheight="1" infinite="0" nextlayerid="13" nextobjectid="62">
+ <imagelayer id="3" name="bg" locked="1" offsetx="1" offsety="0" alpha="0">
+  <image source="dist/logo.png" width="4096" height="4096"/>
+ </imagelayer>
+ <objectgroup id="4" name="Cameras">
+  <object id="1" name="MainCamera" type="FollowingCamera" x="1383" y="1411" width="1200" height="1200">
+   <properties>
+    <property name="isActive" type="bool" value="true"/>
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="2" name="Props" offsetx="6.06061" offsety="0">
+  <object id="29" name="HelpBubble" type="HelpBubble" x="1978.94" y="1935">
+   <properties>
+    <property name="scale" type="float" value="1.35"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="4" name="Alex" type="Character" x="1916.94" y="2315.88">
+   <properties>
+    <property name="asset" value="a"/>
+    <property name="barkName" value="sfx_bark_yay"/>
+    <property name="essential" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="28" name="AlexDestination" type="Sprite" x="1927.73" y="2353.73">
+   <point/>
+  </object>
+  <object id="35" name="shelf_end_point" type="Sprite" x="2277.02" y="2289.58">
+   <point/>
+  </object>
+ </objectgroup>
+</map>

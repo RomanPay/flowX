@@ -1,0 +1,733 @@
+import SampleColoringSvg from '@/assets/sources/svg/sample_coloring.svg?raw'
+import PeacockSvg from '@/assets/sources/svg/peacock.svg?raw'
+import { Container, jsx } from '@/engine/jsx'
+import { parseSvgGraphics, renderParsedSvgGraphics } from '@/components/svg'
+import { Graphics, Rectangle, Text, Texture, TilingSprite } from 'pixi.js'
+import { AssetKeys } from '@/assets/AssetKeys'
+
+interface SvgPreviewProps {
+	x: number
+	y: number
+}
+
+const svgVariant = new URLSearchParams(globalThis.location.search).get('svg')
+const activeSvgSource = svgVariant === 'sample' ? SampleColoringSvg : PeacockSvg
+const parsedSvg = parseSvgGraphics(activeSvgSource)
+
+interface PaletteEntry {
+	color: number
+	total: number
+	remaining: number
+	button: Container
+	outline: Graphics
+	counterText: Text
+}
+
+const NEUTRAL_FILL = 0xd4d9df
+const LINE_COLOR = 0x000000
+const LINE_MIN_WIDTH = parsedSvg.viewBox.width >= 1800 ? 2.8 : 1.6
+const AUTO_BLACK_COLORS = new Set<number>([0x000000])
+const BOARD_GAP_FILL = 0x000000
+const ALPHA_PATTERN_OPACITY = 0
+const HINT_PATTERN_OPACITY = 1
+const SELECTED_RING = 0xffdf55
+const DESIGN_SAFE_SIZE = 1080
+const CONTENT_PADDING = 44
+const BOARD_PALETTE_GAP = 68
+const PALETTE_VIEWPORT_HEIGHT = 116
+const PALETTE_ITEM_RADIUS = 36
+const PALETTE_ITEM_SPACING = 92
+const PALETTE_SIDE_PADDING = 20
+const HINT_ZONE_ALPHA = 0
+const DEFAULT_ZONE_ALPHA = 1
+
+function clamp(value: number, min: number, max: number): number {
+	return Math.min(max, Math.max(min, value))
+}
+
+function isAutoBlackColor(color: number | null | undefined): color is number {
+	return color !== null && color !== undefined && AUTO_BLACK_COLORS.has(color)
+}
+
+function createOverlayDoc() {
+	return {
+		...parsedSvg,
+		shapes: parsedSvg.shapes.map((shape) => {
+			if (shape.style.fill === null) {
+				return {
+					...shape,
+					style: {
+						...shape.style,
+						fill: null,
+						stroke: null,
+						opacity: 0,
+					},
+				}
+			}
+
+			if (isAutoBlackColor(shape.style.fill)) {
+				return {
+					...shape,
+					style: {
+						...shape.style,
+						fill: null,
+						stroke: null,
+						opacity: 0,
+					},
+				}
+			}
+
+			return {
+				...shape,
+				style: {
+					...shape.style,
+					fill: NEUTRAL_FILL,
+					fillOpacity: 1,
+					stroke: null,
+					strokeOpacity: 0,
+					opacity: 1,
+				},
+			}
+		}),
+	}
+}
+
+function createHintMaskDoc() {
+	return {
+		...parsedSvg,
+		shapes: parsedSvg.shapes.map((shape) => {
+			if (shape.style.fill === null || isAutoBlackColor(shape.style.fill)) {
+				return {
+					...shape,
+					style: {
+						...shape.style,
+						fill: null,
+						stroke: null,
+						opacity: 0,
+					},
+				}
+			}
+
+			return {
+				...shape,
+				style: {
+					...shape.style,
+					fill: 0xffffff,
+					fillOpacity: 1,
+					stroke: null,
+					strokeOpacity: 0,
+					opacity: 1,
+				},
+			}
+		}),
+	}
+}
+
+function createPaintedDoc() {
+	return {
+		...parsedSvg,
+		shapes: parsedSvg.shapes.map((shape) => {
+			if (shape.style.fill === null) {
+				return {
+					...shape,
+					style: {
+						...shape.style,
+						fill: null,
+						stroke: null,
+						opacity: 0,
+					},
+				}
+			}
+
+			if (isAutoBlackColor(shape.style.fill)) {
+				return {
+					...shape,
+					style: {
+						...shape.style,
+						fill: LINE_COLOR,
+						fillOpacity: 1,
+						stroke: null,
+						strokeOpacity: 0,
+						opacity: 1,
+					},
+				}
+			}
+
+			return {
+				...shape,
+				style: {
+					...shape.style,
+					stroke: null,
+					strokeOpacity: 0,
+				},
+			}
+		}),
+	}
+}
+
+function createLineDoc() {
+	return {
+		...parsedSvg,
+		shapes: parsedSvg.shapes.map((shape) => {
+			const hasFill = shape.style.fill !== null
+			const hasStroke = shape.style.stroke !== null
+			const strokeWidth = Math.max(
+				shape.style.strokeWidth > 0 ? shape.style.strokeWidth : 1,
+				LINE_MIN_WIDTH,
+			)
+
+			if (!hasFill && !hasStroke) {
+				return {
+					...shape,
+					style: {
+						...shape.style,
+						fill: null,
+						stroke: null,
+						opacity: 0,
+					},
+				}
+			}
+
+			return {
+				...shape,
+				style: {
+					...shape.style,
+					fill: null,
+					fillOpacity: 0,
+					stroke: LINE_COLOR,
+					strokeWidth,
+					lineCap: 'round' as CanvasLineCap,
+					lineJoin: 'round' as CanvasLineJoin,
+					strokeOpacity: 1,
+					opacity: 1,
+				},
+			}
+		}),
+	}
+}
+
+function createBoardUnderlay(): Container {
+	const bg = new Container()
+	const { x, y, width, height } = parsedSvg.viewBox
+
+	const gapFill = new Graphics()
+	gapFill
+		.rect(x, y, width, height)
+		.fill({
+			color: BOARD_GAP_FILL,
+			alpha: 1,
+		})
+	bg.addChild(gapFill)
+
+	if (ALPHA_PATTERN_OPACITY > 0) {
+		const tiled = new TilingSprite({
+			texture: Texture.from(AssetKeys.BG_ALPHA),
+			width,
+			height,
+		})
+		tiled.x = x
+		tiled.y = y
+		tiled.alpha = ALPHA_PATTERN_OPACITY
+		bg.addChild(tiled)
+	}
+
+	const border = new Graphics()
+	border
+		.rect(x, y, width, height)
+		.stroke({
+			color: LINE_COLOR,
+			width: 3,
+			alpha: 0.7,
+		})
+	bg.addChild(border)
+
+	return bg
+}
+
+export function SvgPreview({ x, y }: SvgPreviewProps) {
+	const rendered = renderParsedSvgGraphics(createPaintedDoc())
+	const overlayRendered = renderParsedSvgGraphics(createOverlayDoc())
+	const hintMaskRendered = renderParsedSvgGraphics(createHintMaskDoc())
+	const lineRendered = renderParsedSvgGraphics(createLineDoc())
+	const underlay = createBoardUnderlay()
+	const hintPatternBoard = new Container()
+	const hintPattern = new TilingSprite({
+		texture: Texture.from(AssetKeys.BG_ALPHA),
+		width: parsedSvg.viewBox.width,
+		height: parsedSvg.viewBox.height,
+	})
+	hintPattern.x = parsedSvg.viewBox.x
+	hintPattern.y = parsedSvg.viewBox.y
+	hintPattern.alpha = HINT_PATTERN_OPACITY
+	hintPattern.mask = hintMaskRendered.root
+	hintPatternBoard.addChild(hintPattern, hintMaskRendered.root)
+
+	const autoPaintedIndices = new Set<number>(
+		rendered.entries
+			.filter((entry) => isAutoBlackColor(entry.shape.style.fill))
+			.map((entry) => entry.index),
+	)
+	const paintableEntries = rendered.entries.filter((entry) =>
+		entry.shape.style.fill !== null && !autoPaintedIndices.has(entry.index)
+	)
+	const paintState = new Map<number, boolean>()
+	for (const index of autoPaintedIndices) {
+		paintState.set(index, true)
+	}
+
+	const paletteMap = new Map<number, PaletteEntry>()
+	const paletteOrder: PaletteEntry[] = []
+
+	for (const entry of paintableEntries) {
+		const fill = entry.shape.style.fill!
+		const existing = paletteMap.get(fill)
+		if (existing) {
+			existing.total++
+			existing.remaining++
+		} else {
+			const button = new Container()
+			const outline = new Graphics()
+			const counterText = new Text({
+				text: '0',
+				style: {
+					fontFamily: 'Arial',
+					fontSize: 22,
+					fill: 0xffffff,
+					fontWeight: '700',
+				},
+			})
+			const item: PaletteEntry = {
+				color: fill,
+				total: 1,
+				remaining: 1,
+				button,
+				outline,
+				counterText,
+			}
+			paletteMap.set(fill, item)
+			paletteOrder.push(item)
+		}
+	}
+
+	paletteOrder.sort((a, b) => b.total - a.total)
+	let selectedColor = paletteOrder[0]?.color
+	const paletteViewportWidth = DESIGN_SAFE_SIZE - CONTENT_PADDING * 2
+	const firstPaletteItemCenterX = PALETTE_SIDE_PADDING + PALETTE_ITEM_RADIUS
+	const paletteTrackWidth = paletteOrder.length > 0
+		? PALETTE_SIDE_PADDING * 2 + PALETTE_ITEM_RADIUS * 2 +
+			(paletteOrder.length - 1) * PALETTE_ITEM_SPACING
+		: 0
+	let paletteTrackMinX = 0
+	let paletteTrackMaxX = 0
+	let isPaletteDragging = false
+	let paletteDragStartX = 0
+	let paletteTrackStartX = 0
+	let paletteDragMoved = false
+
+	const root = (
+		<Container
+			label='SvgPreview'
+			x={x}
+			y={y}
+			ref={(container: Container) => {
+				container.scale.set(1)
+			}}
+		>
+			{underlay}
+			{rendered.root}
+			{hintPatternBoard}
+			{overlayRendered.root}
+			{lineRendered.root}
+		</Container>
+	)
+
+	const board = rendered.root
+	const hintBoard = hintPatternBoard
+	const overlayBoard = overlayRendered.root
+	const lineBoard = lineRendered.root
+	const underlayBoard = underlay
+	board.pivot.set(
+		parsedSvg.viewBox.x + parsedSvg.viewBox.width * 0.5,
+		parsedSvg.viewBox.y + parsedSvg.viewBox.height * 0.5,
+	)
+	board.position.set(0, 0)
+	hintBoard.pivot.copyFrom(board.pivot)
+	hintBoard.position.copyFrom(board.position)
+	overlayBoard.pivot.copyFrom(board.pivot)
+	overlayBoard.position.copyFrom(board.position)
+	lineBoard.pivot.copyFrom(board.pivot)
+	lineBoard.position.copyFrom(board.position)
+	underlayBoard.pivot.copyFrom(board.pivot)
+	underlayBoard.position.copyFrom(board.position)
+
+	const paletteContainer = new Container()
+	paletteContainer.label = 'ColorPalette'
+	root.addChild(paletteContainer)
+
+	const paletteBackground = new Graphics()
+	paletteBackground
+		.rect(
+			-paletteViewportWidth * 0.5,
+			-PALETTE_VIEWPORT_HEIGHT * 0.5,
+			paletteViewportWidth,
+			PALETTE_VIEWPORT_HEIGHT,
+		)
+		.fill({
+			color: 0x727272,
+			alpha: 0.55,
+		})
+	paletteContainer.addChild(paletteBackground)
+
+	const paletteViewport = new Container()
+	paletteViewport.label = 'PaletteViewport'
+	paletteViewport.position.set(-paletteViewportWidth * 0.5, 0)
+	paletteViewport.eventMode = 'static'
+	paletteViewport.hitArea = new Rectangle(
+		0,
+		-PALETTE_VIEWPORT_HEIGHT * 0.5,
+		paletteViewportWidth,
+		PALETTE_VIEWPORT_HEIGHT,
+	)
+	paletteContainer.addChild(paletteViewport)
+
+	const paletteTrack = new Container()
+	paletteTrack.label = 'PaletteTrack'
+	paletteViewport.addChild(paletteTrack)
+
+	const paletteMask = new Graphics()
+	paletteMask
+		.rect(0, -PALETTE_VIEWPORT_HEIGHT * 0.5, paletteViewportWidth, PALETTE_VIEWPORT_HEIGHT)
+		.fill(0xffffff)
+	paletteMask.alpha = 0.001
+	paletteMask.eventMode = 'none'
+	paletteViewport.addChild(paletteMask)
+	paletteTrack.mask = paletteMask
+
+	const repaintPaletteSelection = () => {
+		for (const palette of paletteOrder) {
+			palette.outline.clear()
+			palette.outline
+				.circle(0, 0, PALETTE_ITEM_RADIUS)
+				.stroke({
+					color: selectedColor === palette.color ? SELECTED_RING : 0x344050,
+					width: selectedColor === palette.color ? 6 : 3,
+					alpha: selectedColor === palette.color ? 1 : 0.8,
+				})
+		}
+	}
+
+	const updatePaletteCounters = () => {
+		for (const palette of paletteOrder) {
+			palette.counterText.text = String(palette.remaining)
+			const isDepleted = palette.remaining <= 0
+			palette.button.alpha = isDepleted ? 0.45 : 1
+			palette.button.cursor = isDepleted ? 'default' : 'pointer'
+		}
+	}
+
+	const updatePaletteScrollBounds = () => {
+		if (paletteTrackWidth <= paletteViewportWidth) {
+			const centered = (paletteViewportWidth - paletteTrackWidth) * 0.5
+			paletteTrackMinX = centered
+			paletteTrackMaxX = centered
+		} else {
+			paletteTrackMinX = paletteViewportWidth - paletteTrackWidth
+			paletteTrackMaxX = 0
+		}
+		paletteTrack.x = clamp(paletteTrack.x, paletteTrackMinX, paletteTrackMaxX)
+		paletteViewport.cursor = paletteTrackMinX < paletteTrackMaxX ? 'grab' : 'default'
+	}
+
+	const ensureSelectedPaletteVisible = () => {
+		if (selectedColor === undefined || paletteTrackMinX === paletteTrackMaxX) {
+			return
+		}
+
+		const selectedIndex = paletteOrder.findIndex((entry) => entry.color === selectedColor)
+		if (selectedIndex < 0) {
+			return
+		}
+
+		const selectedCenterX = firstPaletteItemCenterX + selectedIndex * PALETTE_ITEM_SPACING
+		const leftEdge = paletteTrack.x + selectedCenterX - PALETTE_ITEM_RADIUS
+		const rightEdge = paletteTrack.x + selectedCenterX + PALETTE_ITEM_RADIUS
+		const safeMargin = 8
+		const minVisibleX = safeMargin
+		const maxVisibleX = paletteViewportWidth - safeMargin
+
+		if (leftEdge < minVisibleX) {
+			const nextX = minVisibleX - (selectedCenterX - PALETTE_ITEM_RADIUS)
+			paletteTrack.x = clamp(nextX, paletteTrackMinX, paletteTrackMaxX)
+		} else if (rightEdge > maxVisibleX) {
+			const nextX = maxVisibleX - (selectedCenterX + PALETTE_ITEM_RADIUS)
+			paletteTrack.x = clamp(nextX, paletteTrackMinX, paletteTrackMaxX)
+		}
+	}
+
+	const updateSelectableZonesHighlight = () => {
+		for (const entry of overlayRendered.entries) {
+			const sourceShape = rendered.entries[entry.index]?.shape
+			const sourceColor = sourceShape?.style.fill
+			const paintTarget = rendered.entries[entry.index]?.graphics
+			const hintMaskTarget = hintMaskRendered.entries[entry.index]?.graphics
+
+			if (sourceColor === null || sourceColor === undefined) {
+				if (hintMaskTarget) {
+					hintMaskTarget.visible = false
+				}
+				continue
+			}
+
+			if (autoPaintedIndices.has(entry.index) || paintState.get(entry.index)) {
+				entry.graphics.visible = false
+				entry.graphics.eventMode = 'none'
+				if (hintMaskTarget) {
+					hintMaskTarget.visible = false
+				}
+				if (paintTarget) {
+					paintTarget.visible = true
+				}
+				continue
+			}
+
+			const hasColorRemaining = (paletteMap.get(sourceColor)?.remaining ?? 0) > 0
+			const isSelectable = selectedColor === sourceColor && hasColorRemaining
+
+			if (paintTarget) {
+				paintTarget.visible = false
+			}
+			if (hintMaskTarget) {
+				hintMaskTarget.visible = isSelectable
+			}
+			entry.graphics.visible = true
+			entry.graphics.alpha = isSelectable ? HINT_ZONE_ALPHA : DEFAULT_ZONE_ALPHA
+			entry.graphics.cursor = isSelectable ? 'pointer' : 'default'
+		}
+	}
+
+	const selectColor = (color: number) => {
+		const entry = paletteMap.get(color)
+		if (!entry || entry.remaining <= 0) {
+			return
+		}
+		selectedColor = color
+		repaintPaletteSelection()
+		ensureSelectedPaletteVisible()
+		updateSelectableZonesHighlight()
+	}
+
+	const selectNextAvailableColor = () => {
+		const next = paletteOrder.find((item) => item.remaining > 0)
+		if (next) {
+			selectedColor = next.color
+			repaintPaletteSelection()
+			ensureSelectedPaletteVisible()
+			updateSelectableZonesHighlight()
+		}
+	}
+
+	paletteOrder.forEach((palette, index) => {
+		const itemContainer = palette.button
+		itemContainer.position.set(firstPaletteItemCenterX + index * PALETTE_ITEM_SPACING, 0)
+		itemContainer.eventMode = 'static'
+		itemContainer.cursor = 'pointer'
+		itemContainer.onpointertap = () => {
+			if (paletteDragMoved) {
+				return
+			}
+			selectColor(palette.color)
+		}
+
+		const swatch = new Graphics()
+		swatch
+			.circle(0, 0, PALETTE_ITEM_RADIUS - 4)
+			.fill({
+				color: palette.color,
+				alpha: 1,
+			})
+
+		palette.outline
+			.circle(0, 0, PALETTE_ITEM_RADIUS)
+			.stroke({
+				color: 0x344050,
+				width: 3,
+				alpha: 0.8,
+			})
+
+		palette.counterText.anchor.set(0.5, 0.5)
+		palette.counterText.position.set(0, 0)
+
+		itemContainer.addChild(swatch, palette.outline, palette.counterText)
+		paletteTrack.addChild(itemContainer)
+	})
+
+	const stopPaletteDrag = () => {
+		if (!isPaletteDragging) {
+			return
+		}
+		isPaletteDragging = false
+		paletteViewport.cursor = paletteTrackMinX < paletteTrackMaxX ? 'grab' : 'default'
+	}
+
+	paletteViewport.onpointerdown = (event) => {
+		if (paletteTrackMinX >= paletteTrackMaxX) {
+			return
+		}
+		isPaletteDragging = true
+		paletteDragMoved = false
+		paletteDragStartX = event.global.x
+		paletteTrackStartX = paletteTrack.x
+		paletteViewport.cursor = 'grabbing'
+	}
+
+	paletteViewport.onpointermove = (event) => {
+		if (!isPaletteDragging) {
+			return
+		}
+		const delta = event.global.x - paletteDragStartX
+		if (Math.abs(delta) > 6) {
+			paletteDragMoved = true
+		}
+		paletteTrack.x = clamp(
+			paletteTrackStartX + delta,
+			paletteTrackMinX,
+			paletteTrackMaxX,
+		)
+	}
+
+	paletteViewport.onpointerup = stopPaletteDrag
+	paletteViewport.onpointerupoutside = stopPaletteDrag
+	paletteViewport.onpointercancel = stopPaletteDrag
+	paletteViewport.onwheel = (event) => {
+		if (paletteTrackMinX >= paletteTrackMaxX) {
+			return
+		}
+		const rawDelta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+		if (!Number.isFinite(rawDelta) || rawDelta === 0) {
+			return
+		}
+		paletteTrack.x = clamp(
+			paletteTrack.x - rawDelta * 0.8,
+			paletteTrackMinX,
+			paletteTrackMaxX,
+		)
+	}
+
+	updatePaletteScrollBounds()
+
+	repaintPaletteSelection()
+	updatePaletteCounters()
+
+	const paletteBlockWidth = paletteViewportWidth
+	const paletteBlockHeight = PALETTE_VIEWPORT_HEIGHT
+
+	const boardWidth = parsedSvg.viewBox.width
+	const boardHeight = parsedSvg.viewBox.height
+	const contentWidth = Math.max(boardWidth, paletteBlockWidth)
+	const contentHeight = boardHeight + BOARD_PALETTE_GAP + paletteBlockHeight
+	const usableSize = DESIGN_SAFE_SIZE - CONTENT_PADDING * 2
+	const contentScale = Math.min(
+		usableSize / contentWidth,
+		usableSize / contentHeight,
+	)
+
+	const boardCenterY = -contentHeight * 0.5 + boardHeight * 0.5
+	const paletteCenterY = boardCenterY + boardHeight * 0.5 + BOARD_PALETTE_GAP +
+		paletteBlockHeight * 0.5
+
+	board.position.set(0, boardCenterY)
+	hintBoard.position.copyFrom(board.position)
+	overlayBoard.position.copyFrom(board.position)
+	lineBoard.position.copyFrom(board.position)
+	underlayBoard.position.copyFrom(board.position)
+	board.scale.set(contentScale)
+	hintBoard.scale.set(contentScale)
+	overlayBoard.scale.set(contentScale)
+	lineBoard.scale.set(contentScale)
+	underlayBoard.scale.set(contentScale)
+	paletteContainer.position.set(0, paletteCenterY * contentScale)
+	paletteContainer.scale.set(contentScale)
+
+	for (const entry of rendered.entries) {
+		const sourceColor = entry.shape.style.fill
+		if (sourceColor !== null && sourceColor !== undefined) {
+			entry.graphics.visible = autoPaintedIndices.has(entry.index)
+		}
+		entry.graphics.eventMode = 'none'
+	}
+
+	for (const entry of lineRendered.entries) {
+		entry.graphics.eventMode = 'none'
+	}
+
+	for (const entry of hintMaskRendered.entries) {
+		entry.graphics.visible = false
+		entry.graphics.eventMode = 'none'
+	}
+
+	for (const entry of overlayRendered.entries) {
+		const sourceShape = rendered.entries[entry.index]?.shape
+		const sourceColor = sourceShape?.style.fill
+		const hintMaskTarget = hintMaskRendered.entries[entry.index]?.graphics
+
+		if (
+			sourceColor === null || sourceColor === undefined ||
+			autoPaintedIndices.has(entry.index)
+		) {
+			entry.graphics.visible = false
+			entry.graphics.eventMode = 'none'
+			if (hintMaskTarget) {
+				hintMaskTarget.visible = false
+			}
+			continue
+		}
+
+		entry.graphics.eventMode = 'static'
+		entry.graphics.cursor = 'pointer'
+		entry.graphics.onpointerdown = () => {
+			if (paintState.get(entry.index)) {
+				return
+			}
+			if (selectedColor === undefined) {
+				return
+			}
+
+			if (sourceColor !== selectedColor) {
+				return
+			}
+
+			paintState.set(entry.index, true)
+			entry.graphics.visible = false
+			entry.graphics.eventMode = 'none'
+			const paintTarget = rendered.entries[entry.index]?.graphics
+			if (paintTarget) {
+				paintTarget.visible = true
+			}
+			const palette = paletteMap.get(sourceColor)
+			if (palette) {
+				palette.remaining = Math.max(0, palette.remaining - 1)
+			}
+
+			updatePaletteCounters()
+			if (palette && palette.remaining <= 0 && selectedColor === sourceColor) {
+				selectNextAvailableColor()
+			} else {
+				updateSelectableZonesHighlight()
+			}
+
+			const totalPainted = paintState.size
+			const totalFillZones = paintableEntries.length + autoPaintedIndices.size
+			if (totalPainted >= totalFillZones) {
+				console.log('[SvgPreview] Coloring complete')
+			}
+		}
+	}
+
+	root.on('removed', () => {
+		paintState.clear()
+	})
+
+	updateSelectableZonesHighlight()
+
+	return root
+}
