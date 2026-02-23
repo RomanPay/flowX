@@ -9,7 +9,6 @@ import { Texture } from 'pixi.js'
 import { GlowFilter } from 'pixi-filters'
 import { MergeEvents } from '@/components/mechanics/merge/MergeEvents'
 import { ShelfLayoutConfig } from '@/scenes/components/shelf/ShelfLayoutConfig'
-import { c } from 'vite/dist/node/moduleRunnerTransport.d-DJ_mE5sf'
 
 interface HintTarget {
     sourceItem: ShelfItem // предмет который нужно перетащить

@@ -46,7 +46,7 @@ import ELEMENT_SUITCASE_2_2_SRC from './dist/Element_Suitcase_2_2.png?compress'
 import ELEMENT_SUITCASE_2_3_SRC from './dist/Element_Suitcase_2_3.png?compress'
 import TOBI_DIGITS_OUTLINE_PAGE_SRC from './dist/tobi_digits_outline_page.png?compress'
 import ANIM_DRAG_ATLAS_SRC from './dist/anim_drag_atlas.png?compress'
-import BG_ALPHA_SRC from './dist/bg_alpha.png?compress'
+import BG_ALPHA_SRC from './dist/bg_alpha.jpg?compress'
 import DEBUG_CAMERA_SRC from './dist/debug_camera.png?compress'
 import EXPLOSION_PARTICLES_ATLAS_SRC from './dist/explosion_particles_atlas.png?compress'
 import FX_SMOKE_ATLAS_SRC from './dist/FX_Smoke_atlas.png?compress'
@@ -390,7 +390,7 @@ export default {
             bin: BG_ALPHA_SRC,
             loadParser: undefined,
             data: undefined,
-            mime: 'image/png',
+            mime: 'image/jpeg',
         },
         {
             alias: "debug_camera",

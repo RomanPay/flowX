@@ -1,5 +1,6 @@
 import SampleColoringSvg from '@/assets/sources/svg/sample_coloring.svg?raw'
 import PeacockSvg from '@/assets/sources/svg/peacock.svg?raw'
+import { EventEmitter, EngineEvents, inject } from '@/engine'
 import { Container, jsx } from '@/engine/jsx'
 import { parseSvgGraphics, renderParsedSvgGraphics } from '@/components/svg'
 import { Graphics, Rectangle, Sprite as PixiSprite, Text, Texture, TilingSprite } from 'pixi.js'
@@ -21,6 +22,7 @@ interface PaletteEntry {
 	total: number
 	remaining: number
 	button: Container
+	baseDisc: Graphics
 	outline: Graphics
 	numberText: Text
 }
@@ -35,10 +37,18 @@ const HINT_PATTERN_OPACITY = 1
 const DESIGN_SAFE_SIZE = 1080
 const CONTENT_PADDING = 44
 const BOARD_PALETTE_GAP = 18
-const PALETTE_VIEWPORT_HEIGHT = 162
+const PALETTE_VIEWPORT_HEIGHT = 120
+const PALETTE_BACKGROUND_COLOR = 0x6f6f72
 const PALETTE_ITEM_RADIUS = 50
 const PALETTE_ITEM_SPACING = 118
 const PALETTE_SIDE_PADDING = 24
+const PALETTE_SELECTED_LIFT = 16
+const PALETTE_SELECTED_BASE_WIDTH = PALETTE_ITEM_RADIUS * 2.3
+const PALETTE_SELECTED_BASE_HEIGHT = PALETTE_ITEM_RADIUS * 1.2
+const PALETTE_SELECTED_BASE_LINE_WIDTH = PALETTE_ITEM_RADIUS * 0.8
+const PALETTE_SELECTED_BASE_Y = -PALETTE_ITEM_RADIUS * 0.26
+const PALETTE_SELECTED_BASE_SCALE = 1.04
+const PALETTE_SELECTED_BASE_RISE = 4
 const HINT_ZONE_ALPHA = 0
 const DEFAULT_ZONE_ALPHA = 1
 const FILL_REVEAL_DURATION = 0.28
@@ -52,6 +62,7 @@ const ZOOM_OUT_BUTTON_SIZE = 112
 const ZOOM_OUT_BUTTON_MARGIN = 18
 const SELECTED_PROGRESS_BASE = 0xffffff
 const SELECTED_PROGRESS_COLOR = 0xffdf55
+const SELECTED_PROGRESS_TRACK_ALPHA = 0.5
 const ZONE_LABEL_MIN_SIZE = 8
 const ZONE_LABEL_MAX_SIZE = 24
 const ZONE_LABEL_FIT_PADDING = 1.5
@@ -461,6 +472,7 @@ function findLabelCenterByNudging(
 }
 
 export function SvgPreview({ x, y }: SvgPreviewProps) {
+	const eventBus = inject(EventEmitter)
 	const rendered = renderParsedSvgGraphics(createPaintedDoc())
 	const overlayRendered = renderParsedSvgGraphics(createOverlayDoc())
 	const hintMaskRendered = renderParsedSvgGraphics(createHintMaskDoc())
@@ -490,6 +502,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const paintInProgress = new Set<number>()
 	const activeRevealTweens = new Set<gsap.core.Tween>()
 	const activeRevealMasks = new Set<Graphics>()
+	const paletteLiftTweens = new Map<Container, gsap.core.Tween>()
 	let lastGestureMoveAt = -Infinity
 	for (const index of autoPaintedIndices) {
 		paintState.set(index, true)
@@ -551,6 +564,80 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		activeRevealTweens.add(tween)
 	}
 
+	const animatePaletteButtonLift = (
+		button: Container,
+		targetY: number,
+	) => {
+		const currentTween = paletteLiftTweens.get(button)
+		const isAlreadyAtTarget = Math.abs(button.y - targetY) < 0.001
+		if (!currentTween && isAlreadyAtTarget) {
+			return
+		}
+
+		currentTween?.kill()
+		const tween = gsap.to(button, {
+			y: targetY,
+			duration: 0.14,
+			ease: 'sine.out',
+			overwrite: 'auto',
+			onComplete: () => {
+				paletteLiftTweens.delete(button)
+			},
+		})
+		paletteLiftTweens.set(button, tween)
+	}
+
+	const animatePaletteBaseDisc = (
+		baseDisc: Graphics,
+		isSelected: boolean,
+	) => {
+		const targetY = isSelected
+			? PALETTE_SELECTED_BASE_Y - PALETTE_SELECTED_BASE_RISE
+			: PALETTE_SELECTED_BASE_Y
+		const targetScale = isSelected ? PALETTE_SELECTED_BASE_SCALE : 1
+		const targetAlpha = isSelected ? 1 : 0
+		const atTarget = Math.abs(baseDisc.y - targetY) < 0.001 &&
+			Math.abs(baseDisc.scale.x - targetScale) < 0.001 &&
+			Math.abs(baseDisc.scale.y - targetScale) < 0.001 &&
+			Math.abs(baseDisc.alpha - targetAlpha) < 0.001
+
+		if (
+			atTarget &&
+			!gsap.isTweening(baseDisc) &&
+			!gsap.isTweening(baseDisc.scale)
+		) {
+			return
+		}
+
+		if (isSelected) {
+			baseDisc.visible = true
+		}
+
+		gsap.killTweensOf(baseDisc)
+		gsap.killTweensOf(baseDisc.scale)
+
+		gsap.to(baseDisc, {
+			y: targetY,
+			alpha: targetAlpha,
+			duration: 0.14,
+			ease: 'sine.out',
+			overwrite: 'auto',
+			onComplete: () => {
+				if (!isSelected) {
+					baseDisc.visible = false
+				}
+			},
+		})
+
+		gsap.to(baseDisc.scale, {
+			x: targetScale,
+			y: targetScale,
+			duration: 0.14,
+			ease: 'sine.out',
+			overwrite: 'auto',
+		})
+	}
+
 	const paletteMap = new Map<number, PaletteEntry>()
 	const paletteOrder: PaletteEntry[] = []
 
@@ -562,6 +649,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			existing.remaining++
 		} else {
 			const button = new Container()
+			const baseDisc = new Graphics()
 			const outline = new Graphics()
 			const numberText = new Text({
 				text: '1',
@@ -578,6 +666,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				total: 1,
 				remaining: 1,
 				button,
+				baseDisc,
 				outline,
 				numberText,
 			}
@@ -662,8 +751,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			PALETTE_VIEWPORT_HEIGHT,
 		)
 		.fill({
-			color: 0x6f6f72,
-			alpha: 0.78,
+			color: PALETTE_BACKGROUND_COLOR,
+			alpha: 1,
 		})
 	paletteContainer.addChild(paletteBackground)
 
@@ -681,11 +770,12 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 	const paletteTrack = new Container()
 	paletteTrack.label = 'PaletteTrack'
+	paletteTrack.sortableChildren = true
 	paletteViewport.addChild(paletteTrack)
 
 	const paletteMask = new Graphics()
 	paletteMask
-		.rect(0, -PALETTE_VIEWPORT_HEIGHT * 0.5, paletteViewportWidth, PALETTE_VIEWPORT_HEIGHT)
+		.rect(0, -PALETTE_VIEWPORT_HEIGHT, paletteViewportWidth, PALETTE_VIEWPORT_HEIGHT * 2)
 		.fill(0xffffff)
 	paletteMask.alpha = 0.001
 	paletteMask.eventMode = 'none'
@@ -697,7 +787,11 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			const isSelected = selectedColor === palette.color
 			const completed = palette.total - palette.remaining
 			const progress = palette.total > 0 ? clamp(completed / palette.total, 0, 1) : 1
-			const outerRadius = PALETTE_ITEM_RADIUS + 8
+			const outerRadius = PALETTE_ITEM_RADIUS
+
+			animatePaletteButtonLift(palette.button, isSelected ? -PALETTE_SELECTED_LIFT : 0)
+			palette.button.zIndex = isSelected ? 0 : 10
+			animatePaletteBaseDisc(palette.baseDisc, isSelected)
 
 			palette.outline.clear()
 			palette.outline
@@ -717,21 +811,34 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				.stroke({
 					color: SELECTED_PROGRESS_BASE,
 					width: 8,
-					alpha: 0.22,
+					alpha: SELECTED_PROGRESS_TRACK_ALPHA,
 				})
 
 			if (progress > 0) {
 				const startAngle = -Math.PI * 0.5
 				const endAngle = startAngle + Math.PI * 2 * progress
-				palette.outline
-					.arc(0, 0, outerRadius, startAngle, endAngle)
-					.stroke({
-						color: SELECTED_PROGRESS_COLOR,
-						width: 8,
-						cap: 'round',
-						join: 'round',
-						alpha: 1,
-					})
+				if (progress >= 0.999) {
+					palette.outline
+						.circle(0, 0, outerRadius)
+						.stroke({
+							color: SELECTED_PROGRESS_COLOR,
+							width: 8,
+							alpha: 1,
+						})
+				} else {
+					const startX = Math.cos(startAngle) * outerRadius
+					const startY = Math.sin(startAngle) * outerRadius
+					palette.outline
+						.moveTo(startX, startY)
+						.arc(0, 0, outerRadius, startAngle, endAngle)
+						.stroke({
+							color: SELECTED_PROGRESS_COLOR,
+							width: 8,
+							cap: 'round',
+							join: 'round',
+							alpha: 1,
+						})
+				}
 			}
 		}
 	}
@@ -873,6 +980,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	paletteOrder.forEach((palette, index) => {
 		const itemContainer = palette.button
 		itemContainer.position.set(firstPaletteItemCenterX + index * PALETTE_ITEM_SPACING, 0)
+		itemContainer.y = 0
+		itemContainer.sortableChildren = true
 		itemContainer.eventMode = 'static'
 		itemContainer.cursor = 'pointer'
 		itemContainer.onpointertap = () => {
@@ -889,6 +998,44 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				color: palette.color,
 				alpha: 1,
 			})
+		swatch.zIndex = 0
+
+		palette.baseDisc
+			.clear()
+			.moveTo(-PALETTE_SELECTED_BASE_WIDTH * 0.5, 0)
+			.quadraticCurveTo(
+				0,
+				-PALETTE_SELECTED_BASE_HEIGHT,
+				PALETTE_SELECTED_BASE_WIDTH * 0.5,
+				0,
+			)
+			.stroke({
+				color: PALETTE_BACKGROUND_COLOR,
+				width: PALETTE_SELECTED_BASE_LINE_WIDTH,
+				alpha: 1,
+				cap: 'round',
+				join: 'round',
+			})
+			.moveTo(-PALETTE_SELECTED_BASE_WIDTH * 0.5, 0)
+			.quadraticCurveTo(
+				0,
+				-PALETTE_SELECTED_BASE_HEIGHT,
+				PALETTE_SELECTED_BASE_WIDTH * 0.5,
+				0,
+			)
+			.stroke({
+				color: 0x848a93,
+				width: 2,
+				alpha: 0.5,
+				cap: 'round',
+				join: 'round',
+			})
+		palette.baseDisc.visible = false
+		palette.baseDisc.alpha = 0
+		palette.baseDisc.y = PALETTE_SELECTED_BASE_Y
+		palette.baseDisc.scale.set(1)
+		palette.baseDisc.eventMode = 'none'
+		palette.baseDisc.zIndex = -1
 
 		palette.outline
 			.circle(0, 0, PALETTE_ITEM_RADIUS)
@@ -897,11 +1044,13 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				width: 4,
 				alpha: 0.8,
 			})
+		palette.outline.zIndex = 1
 
 		palette.numberText.anchor.set(0.5, 0.5)
 		palette.numberText.position.set(0, 0)
+		palette.numberText.zIndex = 2
 
-		itemContainer.addChild(swatch, palette.outline, palette.numberText)
+		itemContainer.addChild(palette.baseDisc, swatch, palette.outline, palette.numberText)
 		paletteTrack.addChild(itemContainer)
 	})
 
@@ -1005,12 +1154,12 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		.circle(0, 0, ZOOM_OUT_BUTTON_SIZE * 0.5)
 		.fill({
 			color: 0x5b6169,
-			alpha: 0.72,
+			alpha: 0.001,
 		})
 		.stroke({
 			color: 0xffffff,
 			width: 3,
-			alpha: 0.34,
+			alpha: 0.01,
 		})
 
 	const zoomOutButtonIcon = new PixiSprite(Texture.from(AssetKeys.ZOOM_OUT_ICON))
@@ -1302,19 +1451,33 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			continue
 		}
 
-		const labelSize = clamp(
+		const labelText = String(palette.id)
+
+		// Try progressively smaller font sizes until the label fits fully inside
+		// the zone, or we reach the minimum allowed size.
+		let labelSize = clamp(
 			Math.min(bounds.width, bounds.height) * 0.33,
 			ZONE_LABEL_MIN_SIZE,
 			ZONE_LABEL_MAX_SIZE,
 		)
-		const labelText = String(palette.id)
-		const estimated = estimateZoneLabelHalfExtents(labelSize, labelText)
-		const placement = findLabelCenterByNudging(
+		let estimated = estimateZoneLabelHalfExtents(labelSize, labelText)
+		let placement = findLabelCenterByNudging(
 			entry.graphics,
 			bounds,
 			estimated.halfWidth,
 			estimated.halfHeight,
 		)
+
+		while (!placement.fullyInside && labelSize > ZONE_LABEL_MIN_SIZE) {
+			labelSize = Math.max(ZONE_LABEL_MIN_SIZE, labelSize * 0.8)
+			estimated = estimateZoneLabelHalfExtents(labelSize, labelText)
+			placement = findLabelCenterByNudging(
+				entry.graphics,
+				bounds,
+				estimated.halfWidth,
+				estimated.halfHeight,
+			)
+		}
 		const centerInLabels = mapLocalPointToParentSpace(entry.graphics, placement.point)
 		const zoneNumber = new Text({
 			text: labelText,
@@ -1411,6 +1574,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				}
 
 				updatePaletteCounters()
+				repaintPaletteSelection()
 				if (palette && palette.remaining <= 0 && selectedColor === sourceColor) {
 					selectNextAvailableColor()
 				} else {
@@ -1438,7 +1602,44 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		}
 	}
 
+	let resizeRefreshRaf = 0
+	const refreshOnResize = () => {
+		if (!root.parent) {
+			return
+		}
+
+		stopPaletteDrag()
+		updatePaletteScrollBounds()
+		ensureSelectedPaletteVisible()
+		repaintPaletteSelection()
+		updatePaletteCounters()
+		updateSelectableZonesHighlight()
+		applyArtTransform()
+	}
+
+	const queueResizeRefresh = () => {
+		if (resizeRefreshRaf !== 0) {
+			return
+		}
+		resizeRefreshRaf = requestAnimationFrame(() => {
+			resizeRefreshRaf = 0
+			refreshOnResize()
+		})
+	}
+
+	root.on('added', () => {
+		eventBus.on(EngineEvents.STYLE_CHANGED, queueResizeRefresh)
+		eventBus.on(EngineEvents.RESIZED, queueResizeRefresh)
+		queueResizeRefresh()
+	})
+
 	root.on('removed', () => {
+		eventBus.off(EngineEvents.STYLE_CHANGED, queueResizeRefresh)
+		eventBus.off(EngineEvents.RESIZED, queueResizeRefresh)
+		if (resizeRefreshRaf !== 0) {
+			cancelAnimationFrame(resizeRefreshRaf)
+			resizeRefreshRaf = 0
+		}
 		paintState.clear()
 		paintInProgress.clear()
 		zoneNumberByIndex.clear()
@@ -1450,6 +1651,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			tween.kill()
 		}
 		activeRevealTweens.clear()
+		for (const tween of paletteLiftTweens.values()) {
+			tween.kill()
+		}
+		paletteLiftTweens.clear()
 		for (const mask of activeRevealMasks) {
 			if (!mask.destroyed) {
 				mask.destroy()
