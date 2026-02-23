@@ -16,12 +16,13 @@ const activeSvgSource = svgVariant === 'sample' ? SampleColoringSvg : PeacockSvg
 const parsedSvg = parseSvgGraphics(activeSvgSource)
 
 interface PaletteEntry {
+	id: number
 	color: number
 	total: number
 	remaining: number
 	button: Container
 	outline: Graphics
-	counterText: Text
+	numberText: Text
 }
 
 const NEUTRAL_FILL = 0xd4d9df
@@ -31,7 +32,6 @@ const AUTO_BLACK_COLORS = new Set<number>([0x000000])
 const BOARD_GAP_FILL = 0x000000
 const ALPHA_PATTERN_OPACITY = 0
 const HINT_PATTERN_OPACITY = 1
-const SELECTED_RING = 0xffdf55
 const DESIGN_SAFE_SIZE = 1080
 const CONTENT_PADDING = 44
 const BOARD_PALETTE_GAP = 18
@@ -50,9 +50,24 @@ const PAINT_TAP_GUARD_MS = 120
 const WHEEL_ZOOM_SENSITIVITY = 0.0016
 const ZOOM_OUT_BUTTON_SIZE = 112
 const ZOOM_OUT_BUTTON_MARGIN = 18
+const SELECTED_PROGRESS_BASE = 0xffffff
+const SELECTED_PROGRESS_COLOR = 0xffdf55
+const ZONE_LABEL_MIN_SIZE = 8
+const ZONE_LABEL_MAX_SIZE = 24
+const ZONE_LABEL_FIT_PADDING = 1.5
+const ZONE_LABEL_NUDGE_STEP_MIN = 2
+const ZONE_LABEL_NUDGE_STEP_MAX = 10
 
 function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value))
+}
+
+function getReadableTextColor(bgColor: number): number {
+	const r = ((bgColor >> 16) & 0xff) / 255
+	const g = ((bgColor >> 8) & 0xff) / 255
+	const b = (bgColor & 0xff) / 255
+	const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+	return luminance > 0.58 ? 0x111111 : 0xffffff
 }
 
 function isAutoBlackColor(color: number | null | undefined): color is number {
@@ -289,6 +304,140 @@ function midpointBetweenPoints(
 	}
 }
 
+function isPointInsideShapeLocal(
+	graphics: Graphics,
+	point: { x: number; y: number },
+): boolean {
+	const worldPoint = graphics.toGlobal(point)
+	return graphics.containsPoint(worldPoint)
+}
+
+function mapLocalPointToParentSpace(
+	graphics: Graphics,
+	point: { x: number; y: number },
+): { x: number; y: number } {
+	const matrix = graphics.localTransform
+	return {
+		x: point.x * matrix.a + point.y * matrix.c + matrix.tx,
+		y: point.x * matrix.b + point.y * matrix.d + matrix.ty,
+	}
+}
+
+function estimateZoneLabelHalfExtents(
+	fontSize: number,
+	text: string,
+): { halfWidth: number; halfHeight: number } {
+	const charCount = Math.max(1, text.length)
+	const halfWidth = charCount * fontSize * 0.38 + ZONE_LABEL_FIT_PADDING
+	const halfHeight = fontSize * 0.52 + ZONE_LABEL_FIT_PADDING
+	return { halfWidth, halfHeight }
+}
+
+function doesLabelFitInShape(
+	graphics: Graphics,
+	center: { x: number; y: number },
+	halfWidth: number,
+	halfHeight: number,
+): boolean {
+	const offsets = [
+		{ x: 0, y: 0 },
+		{ x: halfWidth, y: 0 },
+		{ x: -halfWidth, y: 0 },
+		{ x: 0, y: halfHeight },
+		{ x: 0, y: -halfHeight },
+		{ x: halfWidth, y: halfHeight },
+		{ x: halfWidth, y: -halfHeight },
+		{ x: -halfWidth, y: halfHeight },
+		{ x: -halfWidth, y: -halfHeight },
+	]
+
+	for (const offset of offsets) {
+		if (!isPointInsideShapeLocal(graphics, {
+			x: center.x + offset.x,
+			y: center.y + offset.y,
+		})) {
+			return false
+		}
+	}
+
+	return true
+}
+
+function buildNudgeCandidates(
+	center: { x: number; y: number },
+	distance: number,
+): Array<{ x: number; y: number }> {
+	return [
+		{ x: center.x + distance, y: center.y },
+		{ x: center.x - distance, y: center.y },
+		{ x: center.x, y: center.y + distance },
+		{ x: center.x, y: center.y - distance },
+	]
+}
+
+function findLabelCenterByNudging(
+	graphics: Graphics,
+	bounds: { x: number; y: number; width: number; height: number },
+	halfWidth: number,
+	halfHeight: number,
+): { point: { x: number; y: number }; fullyInside: boolean } {
+	const center = {
+		x: bounds.x + bounds.width * 0.5,
+		y: bounds.y + bounds.height * 0.5,
+	}
+
+	if (doesLabelFitInShape(graphics, center, halfWidth, halfHeight)) {
+		return {
+			point: center,
+			fullyInside: true,
+		}
+	}
+
+	const step = clamp(
+		Math.min(bounds.width, bounds.height) * 0.12,
+		ZONE_LABEL_NUDGE_STEP_MIN,
+		ZONE_LABEL_NUDGE_STEP_MAX,
+	)
+	const maxDistance = Math.max(bounds.width, bounds.height) +
+		Math.max(halfWidth, halfHeight) * 2
+
+	for (let distance = step; distance <= maxDistance; distance += step) {
+		const candidates = buildNudgeCandidates(center, distance)
+		for (const candidate of candidates) {
+			if (doesLabelFitInShape(graphics, candidate, halfWidth, halfHeight)) {
+				return {
+					point: candidate,
+					fullyInside: true,
+				}
+			}
+		}
+	}
+
+	if (isPointInsideShapeLocal(graphics, center)) {
+		return {
+			point: center,
+			fullyInside: false,
+		}
+	}
+
+	for (let distance = step; distance <= maxDistance; distance += step) {
+		const candidates = buildNudgeCandidates(center, distance)
+		for (const candidate of candidates) {
+			if (isPointInsideShapeLocal(graphics, candidate)) {
+				return {
+					point: candidate,
+					fullyInside: false,
+				}
+			}
+		}
+	}
+
+	return {
+		point: center,
+		fullyInside: false,
+	}
+}
+
 export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const rendered = renderParsedSvgGraphics(createPaintedDoc())
 	const overlayRendered = renderParsedSvgGraphics(createOverlayDoc())
@@ -392,22 +541,23 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		} else {
 			const button = new Container()
 			const outline = new Graphics()
-			const counterText = new Text({
-				text: '0',
+			const numberText = new Text({
+				text: '1',
 				style: {
 					fontFamily: 'Arial',
-					fontSize: 30,
-					fill: 0xffffff,
+					fontSize: 42,
+					fill: getReadableTextColor(fill),
 					fontWeight: '700',
 				},
 			})
 			const item: PaletteEntry = {
+				id: 0,
 				color: fill,
 				total: 1,
 				remaining: 1,
 				button,
 				outline,
-				counterText,
+				numberText,
 			}
 			paletteMap.set(fill, item)
 			paletteOrder.push(item)
@@ -415,6 +565,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	}
 
 	paletteOrder.sort((a, b) => b.total - a.total)
+	paletteOrder.forEach((palette, index) => {
+		palette.id = index + 1
+		palette.numberText.text = String(palette.id)
+	})
 	let selectedColor = paletteOrder[0]?.color
 	const paletteViewportWidth = parsedSvg.viewBox.width
 	const firstPaletteItemCenterX = PALETTE_SIDE_PADDING + PALETTE_ITEM_RADIUS
@@ -428,6 +582,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	let paletteDragStartX = 0
 	let paletteTrackStartX = 0
 	let paletteDragMoved = false
+	const zoneNumbersLayer = new Container()
+	zoneNumbersLayer.label = 'ZoneNumbers'
+	const zoneNumberByIndex = new Map<number, Text>()
 
 	const root = (
 		<Container
@@ -443,6 +600,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			{hintPatternBoard}
 			{rendered.root}
 			{overlayRendered.root}
+			{zoneNumbersLayer}
 			{lineRendered.root}
 		</Container>
 	)
@@ -450,6 +608,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const board = rendered.root
 	const hintBoard = hintPatternBoard
 	const overlayBoard = overlayRendered.root
+	const labelsBoard = zoneNumbersLayer
 	const lineBoard = lineRendered.root
 	const underlayBoard = underlay
 	board.pivot.set(
@@ -461,6 +620,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	hintBoard.position.copyFrom(board.position)
 	overlayBoard.pivot.copyFrom(board.pivot)
 	overlayBoard.position.copyFrom(board.position)
+	labelsBoard.pivot.copyFrom(board.pivot)
+	labelsBoard.position.copyFrom(board.position)
 	lineBoard.pivot.copyFrom(board.pivot)
 	lineBoard.position.copyFrom(board.position)
 	underlayBoard.pivot.copyFrom(board.pivot)
@@ -511,20 +672,50 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 	const repaintPaletteSelection = () => {
 		for (const palette of paletteOrder) {
+			const isSelected = selectedColor === palette.color
+			const completed = palette.total - palette.remaining
+			const progress = palette.total > 0 ? clamp(completed / palette.total, 0, 1) : 1
+			const outerRadius = PALETTE_ITEM_RADIUS + 8
+
 			palette.outline.clear()
 			palette.outline
 				.circle(0, 0, PALETTE_ITEM_RADIUS)
 				.stroke({
-					color: selectedColor === palette.color ? SELECTED_RING : 0x344050,
-					width: selectedColor === palette.color ? 8 : 4,
-					alpha: selectedColor === palette.color ? 1 : 0.8,
+					color: 0x344050,
+					width: 4,
+					alpha: isSelected ? 1 : 0.8,
 				})
+
+			if (!isSelected) {
+				continue
+			}
+
+			palette.outline
+				.circle(0, 0, outerRadius)
+				.stroke({
+					color: SELECTED_PROGRESS_BASE,
+					width: 8,
+					alpha: 0.22,
+				})
+
+			if (progress > 0) {
+				const startAngle = -Math.PI * 0.5
+				const endAngle = startAngle + Math.PI * 2 * progress
+				palette.outline
+					.arc(0, 0, outerRadius, startAngle, endAngle)
+					.stroke({
+						color: SELECTED_PROGRESS_COLOR,
+						width: 8,
+						cap: 'round',
+						join: 'round',
+						alpha: 1,
+					})
+			}
 		}
 	}
 
 	const updatePaletteCounters = () => {
 		for (const palette of paletteOrder) {
-			palette.counterText.text = String(palette.remaining)
 			const isDepleted = palette.remaining <= 0
 			palette.button.alpha = isDepleted ? 0.45 : 1
 			palette.button.cursor = isDepleted ? 'default' : 'pointer'
@@ -576,10 +767,14 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			const sourceColor = sourceShape?.style.fill
 			const paintTarget = rendered.entries[entry.index]?.graphics
 			const hintMaskTarget = hintMaskRendered.entries[entry.index]?.graphics
+			const zoneNumber = zoneNumberByIndex.get(entry.index)
 
 			if (sourceColor === null || sourceColor === undefined) {
 				if (hintMaskTarget) {
 					hintMaskTarget.visible = false
+				}
+				if (zoneNumber) {
+					zoneNumber.visible = false
 				}
 				continue
 			}
@@ -589,6 +784,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				entry.graphics.eventMode = 'none'
 				if (hintMaskTarget) {
 					hintMaskTarget.visible = false
+				}
+				if (zoneNumber) {
+					zoneNumber.visible = false
 				}
 				if (paintTarget) {
 					paintTarget.visible = true
@@ -601,6 +799,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				entry.graphics.eventMode = 'none'
 				if (hintMaskTarget) {
 					hintMaskTarget.visible = true
+				}
+				if (zoneNumber) {
+					zoneNumber.visible = false
 				}
 				if (paintTarget) {
 					paintTarget.visible = true
@@ -616,6 +817,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			}
 			if (hintMaskTarget) {
 				hintMaskTarget.visible = isSelectable
+			}
+			if (zoneNumber) {
+				zoneNumber.visible = true
 			}
 			entry.graphics.visible = true
 			entry.graphics.alpha = isSelectable ? HINT_ZONE_ALPHA : DEFAULT_ZONE_ALPHA
@@ -672,10 +876,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				alpha: 0.8,
 			})
 
-		palette.counterText.anchor.set(0.5, 0.5)
-		palette.counterText.position.set(0, 0)
+		palette.numberText.anchor.set(0.5, 0.5)
+		palette.numberText.position.set(0, 0)
 
-		itemContainer.addChild(swatch, palette.outline, palette.counterText)
+		itemContainer.addChild(swatch, palette.outline, palette.numberText)
 		paletteTrack.addChild(itemContainer)
 	})
 
@@ -861,12 +1065,14 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		board.position.set(worldX, worldY)
 		hintBoard.position.set(worldX, worldY)
 		overlayBoard.position.set(worldX, worldY)
+		labelsBoard.position.set(worldX, worldY)
 		lineBoard.position.set(worldX, worldY)
 		underlayBoard.position.set(worldX, worldY)
 
 		board.scale.set(artScale)
 		hintBoard.scale.set(artScale)
 		overlayBoard.scale.set(artScale)
+		labelsBoard.scale.set(artScale)
 		lineBoard.scale.set(artScale)
 		underlayBoard.scale.set(artScale)
 		updateZoomOutButtonState()
@@ -911,6 +1117,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	board.mask = artMask
 	hintBoard.mask = artMask
 	overlayBoard.mask = artMask
+	labelsBoard.mask = artMask
 	lineBoard.mask = artMask
 	underlayBoard.mask = artMask
 
@@ -1050,6 +1257,59 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	paletteContainer.position.set(0, paletteCenterY * contentScale)
 	paletteContainer.scale.set(contentScale)
 
+	for (const entry of overlayRendered.entries) {
+		const sourceShape = rendered.entries[entry.index]?.shape
+		const sourceColor = sourceShape?.style.fill
+		if (
+			sourceColor === null || sourceColor === undefined ||
+			autoPaintedIndices.has(entry.index)
+		) {
+			continue
+		}
+
+		const palette = paletteMap.get(sourceColor)
+		if (!palette) {
+			continue
+		}
+
+		const bounds = entry.graphics.getLocalBounds()
+		if (
+			!Number.isFinite(bounds.width) || !Number.isFinite(bounds.height) ||
+			bounds.width <= 0 || bounds.height <= 0
+		) {
+			continue
+		}
+
+		const labelSize = clamp(
+			Math.min(bounds.width, bounds.height) * 0.33,
+			ZONE_LABEL_MIN_SIZE,
+			ZONE_LABEL_MAX_SIZE,
+		)
+		const labelText = String(palette.id)
+		const estimated = estimateZoneLabelHalfExtents(labelSize, labelText)
+		const placement = findLabelCenterByNudging(
+			entry.graphics,
+			bounds,
+			estimated.halfWidth,
+			estimated.halfHeight,
+		)
+		const centerInLabels = mapLocalPointToParentSpace(entry.graphics, placement.point)
+		const zoneNumber = new Text({
+			text: labelText,
+			style: {
+				fontFamily: 'Arial',
+				fontSize: labelSize,
+				fontWeight: '700',
+				fill: 0x2b3138,
+			},
+		})
+		zoneNumber.anchor.set(0.5, 0.5)
+		zoneNumber.position.set(centerInLabels.x, centerInLabels.y)
+		zoneNumber.eventMode = 'none'
+		labelsBoard.addChild(zoneNumber)
+		zoneNumberByIndex.set(entry.index, zoneNumber)
+	}
+
 	for (const entry of rendered.entries) {
 		const sourceColor = entry.shape.style.fill
 		if (sourceColor !== null && sourceColor !== undefined) {
@@ -1106,6 +1366,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			if (hintMaskTarget) {
 				hintMaskTarget.visible = true
 			}
+			const zoneNumber = zoneNumberByIndex.get(entry.index)
+			if (zoneNumber) {
+				zoneNumber.visible = false
+			}
 			const paintTarget = rendered.entries[entry.index]?.graphics
 			const finalizePaint = () => {
 				paintInProgress.delete(entry.index)
@@ -1155,6 +1419,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	root.on('removed', () => {
 		paintState.clear()
 		paintInProgress.clear()
+		zoneNumberByIndex.clear()
 		gesturePointers.clear()
 		panPointerId = null
 		zoomOutTween?.kill()
