@@ -21,6 +21,7 @@ interface PaletteEntry {
 	color: number
 	total: number
 	remaining: number
+	displayProgress: number
 	button: Container
 	baseDisc: Graphics
 	outline: Graphics
@@ -63,6 +64,7 @@ const ZOOM_OUT_BUTTON_MARGIN = 18
 const SELECTED_PROGRESS_BASE = 0xffffff
 const SELECTED_PROGRESS_COLOR = 0xffdf55
 const SELECTED_PROGRESS_TRACK_ALPHA = 0.5
+const PALETTE_PROGRESS_ANIMATION_DURATION = 0.22
 const ZONE_LABEL_MIN_SIZE = 8
 const ZONE_LABEL_MAX_SIZE = 24
 const ZONE_LABEL_FIT_PADDING = 1.5
@@ -503,6 +505,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const activeRevealTweens = new Set<gsap.core.Tween>()
 	const activeRevealMasks = new Set<Graphics>()
 	const paletteLiftTweens = new Map<Container, gsap.core.Tween>()
+	const paletteProgressTweens = new Map<PaletteEntry, gsap.core.Tween>()
 	let lastGestureMoveAt = -Infinity
 	for (const index of autoPaintedIndices) {
 		paintState.set(index, true)
@@ -665,6 +668,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				color: fill,
 				total: 1,
 				remaining: 1,
+				displayProgress: 0,
 				button,
 				baseDisc,
 				outline,
@@ -679,6 +683,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	paletteOrder.forEach((palette, index) => {
 		palette.id = index + 1
 		palette.numberText.text = String(palette.id)
+		palette.displayProgress = palette.total > 0 ? clamp((palette.total - palette.remaining) / palette.total, 0, 1) : 1
 	})
 	let selectedColor = paletteOrder[0]?.color
 	const paletteViewportWidth = parsedSvg.viewBox.width
@@ -782,16 +787,11 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	paletteViewport.addChild(paletteMask)
 	paletteTrack.mask = paletteMask
 
-	const repaintPaletteSelection = () => {
+	const drawPaletteOutlines = () => {
 		for (const palette of paletteOrder) {
 			const isSelected = selectedColor === palette.color
-			const completed = palette.total - palette.remaining
-			const progress = palette.total > 0 ? clamp(completed / palette.total, 0, 1) : 1
+			const progress = clamp(palette.displayProgress, 0, 1)
 			const outerRadius = PALETTE_ITEM_RADIUS
-
-			animatePaletteButtonLift(palette.button, isSelected ? -PALETTE_SELECTED_LIFT : 0)
-			palette.button.zIndex = isSelected ? 0 : 10
-			animatePaletteBaseDisc(palette.baseDisc, isSelected)
 
 			palette.outline.clear()
 			palette.outline
@@ -841,6 +841,58 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				}
 			}
 		}
+	}
+
+	const animatePaletteProgress = (
+		palette: PaletteEntry | undefined,
+		animated: boolean,
+		targetOverride?: number,
+	) => {
+		if (!palette) {
+			return
+		}
+
+		const target = targetOverride ?? (palette.total > 0
+			? clamp((palette.total - palette.remaining) / palette.total, 0, 1)
+			: 1)
+		const currentTween = paletteProgressTweens.get(palette)
+		if (currentTween) {
+			const tweenTarget = Number((currentTween.vars as { displayProgress?: number }).displayProgress)
+			if (Number.isFinite(tweenTarget) && Math.abs(tweenTarget - target) < 0.0001) {
+				return
+			}
+			currentTween.kill()
+			paletteProgressTweens.delete(palette)
+		}
+
+		if (!animated || Math.abs(palette.displayProgress - target) < 0.0001) {
+			palette.displayProgress = target
+			drawPaletteOutlines()
+			return
+		}
+
+		const tween = gsap.to(palette, {
+			displayProgress: target,
+			duration: PALETTE_PROGRESS_ANIMATION_DURATION,
+			ease: 'sine.out',
+			overwrite: 'auto',
+			onUpdate: drawPaletteOutlines,
+			onComplete: () => {
+				paletteProgressTweens.delete(palette)
+			},
+		})
+		paletteProgressTweens.set(palette, tween)
+	}
+
+	const repaintPaletteSelection = () => {
+		for (const palette of paletteOrder) {
+			const isSelected = selectedColor === palette.color
+			animatePaletteButtonLift(palette.button, isSelected ? -PALETTE_SELECTED_LIFT : 0)
+			palette.button.zIndex = isSelected ? 0 : 10
+			animatePaletteBaseDisc(palette.baseDisc, isSelected)
+		}
+
+		drawPaletteOutlines()
 	}
 
 	const updatePaletteCounters = () => {
@@ -1546,6 +1598,15 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				return
 			}
 
+			const paletteForTap = paletteMap.get(sourceColor)
+			if (paletteForTap) {
+				const nextRemaining = Math.max(0, paletteForTap.remaining - 1)
+				const nextProgress = paletteForTap.total > 0
+					? clamp((paletteForTap.total - nextRemaining) / paletteForTap.total, 0, 1)
+					: 1
+				animatePaletteProgress(paletteForTap, true, nextProgress)
+			}
+
 			paintInProgress.add(entry.index)
 			entry.graphics.eventMode = 'none'
 			if (hintMaskTarget) {
@@ -1571,6 +1632,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				const palette = paletteMap.get(sourceColor)
 				if (palette) {
 					palette.remaining = Math.max(0, palette.remaining - 1)
+					animatePaletteProgress(palette, false)
 				}
 
 				updatePaletteCounters()
@@ -1655,6 +1717,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			tween.kill()
 		}
 		paletteLiftTweens.clear()
+		for (const tween of paletteProgressTweens.values()) {
+			tween.kill()
+		}
+		paletteProgressTweens.clear()
 		for (const mask of activeRevealMasks) {
 			if (!mask.destroyed) {
 				mask.destroy()
