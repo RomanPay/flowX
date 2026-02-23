@@ -2,7 +2,7 @@ import SampleColoringSvg from '@/assets/sources/svg/sample_coloring.svg?raw'
 import PeacockSvg from '@/assets/sources/svg/peacock.svg?raw'
 import { Container, jsx } from '@/engine/jsx'
 import { parseSvgGraphics, renderParsedSvgGraphics } from '@/components/svg'
-import { Graphics, Rectangle, Text, Texture, TilingSprite } from 'pixi.js'
+import { Graphics, Rectangle, Sprite as PixiSprite, Text, Texture, TilingSprite } from 'pixi.js'
 import { AssetKeys } from '@/assets/AssetKeys'
 import gsap from 'gsap'
 
@@ -43,6 +43,13 @@ const HINT_ZONE_ALPHA = 0
 const DEFAULT_ZONE_ALPHA = 1
 const FILL_REVEAL_DURATION = 0.28
 const FILL_REVEAL_MIN_RADIUS = 14
+const ART_MIN_ZOOM = 1
+const ART_MAX_ZOOM = 4
+const ART_PAN_GESTURE_THRESHOLD = 6
+const PAINT_TAP_GUARD_MS = 120
+const WHEEL_ZOOM_SENSITIVITY = 0.0016
+const ZOOM_OUT_BUTTON_SIZE = 112
+const ZOOM_OUT_BUTTON_MARGIN = 18
 
 function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value))
@@ -265,6 +272,23 @@ function distanceToFarthestCorner(
 	)
 }
 
+function distanceBetweenPoints(
+	a: { x: number; y: number },
+	b: { x: number; y: number },
+): number {
+	return Math.hypot(a.x - b.x, a.y - b.y)
+}
+
+function midpointBetweenPoints(
+	a: { x: number; y: number },
+	b: { x: number; y: number },
+): { x: number; y: number } {
+	return {
+		x: (a.x + b.x) * 0.5,
+		y: (a.y + b.y) * 0.5,
+	}
+}
+
 export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const rendered = renderParsedSvgGraphics(createPaintedDoc())
 	const overlayRendered = renderParsedSvgGraphics(createOverlayDoc())
@@ -295,6 +319,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const paintInProgress = new Set<number>()
 	const activeRevealTweens = new Set<gsap.core.Tween>()
 	const activeRevealMasks = new Set<Graphics>()
+	let lastGestureMoveAt = -Infinity
 	for (const index of autoPaintedIndices) {
 		paintState.set(index, true)
 	}
@@ -409,6 +434,7 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			label='SvgPreview'
 			x={x}
 			y={y}
+			eventMode='static'
 			ref={(container: Container) => {
 				container.scale.set(1)
 			}}
@@ -727,16 +753,300 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const paletteCenterY = boardCenterY + boardHeight * 0.5 + BOARD_PALETTE_GAP +
 		paletteBlockHeight * 0.5
 
-	board.position.set(0, boardCenterY)
-	hintBoard.position.copyFrom(board.position)
-	overlayBoard.position.copyFrom(board.position)
-	lineBoard.position.copyFrom(board.position)
-	underlayBoard.position.copyFrom(board.position)
-	board.scale.set(contentScale)
-	hintBoard.scale.set(contentScale)
-	overlayBoard.scale.set(contentScale)
-	lineBoard.scale.set(contentScale)
-	underlayBoard.scale.set(contentScale)
+	const artBaseX = 0
+	const artBaseY = boardCenterY
+	const artViewportWidth = boardWidth * contentScale
+	const artViewportHeight = boardHeight * contentScale
+	let artZoom = ART_MIN_ZOOM
+	let artPanX = 0
+	let artPanY = 0
+	let zoomOutTween: gsap.core.Tween | null = null
+
+	const isInsideArtViewport = (point: { x: number; y: number }) => {
+		return point.x >= artBaseX - artViewportWidth * 0.5 &&
+			point.x <= artBaseX + artViewportWidth * 0.5 &&
+			point.y >= artBaseY - artViewportHeight * 0.5 &&
+			point.y <= artBaseY + artViewportHeight * 0.5
+	}
+
+	const zoomOutButton = new Container()
+	zoomOutButton.label = 'ZoomOutButton'
+	zoomOutButton.eventMode = 'static'
+	zoomOutButton.cursor = 'default'
+
+	const zoomOutButtonBg = new Graphics()
+	zoomOutButtonBg
+		.circle(0, 0, ZOOM_OUT_BUTTON_SIZE * 0.5)
+		.fill({
+			color: 0x5b6169,
+			alpha: 0.72,
+		})
+		.stroke({
+			color: 0xffffff,
+			width: 3,
+			alpha: 0.34,
+		})
+
+	const zoomOutButtonIcon = new PixiSprite(Texture.from(AssetKeys.ZOOM_OUT_ICON))
+	zoomOutButtonIcon.anchor.set(0.5, 0.5)
+	zoomOutButtonIcon.width = ZOOM_OUT_BUTTON_SIZE
+	zoomOutButtonIcon.height = ZOOM_OUT_BUTTON_SIZE
+
+	zoomOutButton.addChild(zoomOutButtonBg, zoomOutButtonIcon)
+	zoomOutButton.position.set(
+		artBaseX + artViewportWidth * 0.5 - ZOOM_OUT_BUTTON_SIZE * 0.5 - ZOOM_OUT_BUTTON_MARGIN,
+		artBaseY + artViewportHeight * 0.5 - ZOOM_OUT_BUTTON_SIZE * 0.5 - ZOOM_OUT_BUTTON_MARGIN,
+	)
+	root.addChild(zoomOutButton)
+
+	const updateZoomOutButtonState = () => {
+		const enabled = artZoom > ART_MIN_ZOOM + 0.001 || Math.abs(artPanX) > 0.5 || Math.abs(artPanY) > 0.5
+		zoomOutButton.alpha = enabled ? 1 : 0.48
+		zoomOutButton.cursor = enabled ? 'pointer' : 'default'
+	}
+
+	const animateZoomOutToBase = () => {
+		const shouldReset = artZoom > ART_MIN_ZOOM + 0.001 || Math.abs(artPanX) > 0.5 || Math.abs(artPanY) > 0.5
+		if (!shouldReset) {
+			return
+		}
+
+		zoomOutTween?.kill()
+		const state = {
+			zoom: artZoom,
+			panX: artPanX,
+			panY: artPanY,
+		}
+
+		zoomOutTween = gsap.to(state, {
+			zoom: ART_MIN_ZOOM,
+			panX: 0,
+			panY: 0,
+			duration: 0.22,
+			ease: 'sine.out',
+			onUpdate: () => {
+				artZoom = state.zoom
+				artPanX = state.panX
+				artPanY = state.panY
+				lastGestureMoveAt = performance.now()
+				applyArtTransform()
+			},
+			onComplete: () => {
+				zoomOutTween = null
+			},
+		})
+	}
+
+	zoomOutButton.onpointerdown = (event: any) => {
+		event.stopPropagation?.()
+	}
+	zoomOutButton.onpointertap = (event: any) => {
+		event.stopPropagation?.()
+		animateZoomOutToBase()
+	}
+
+	const applyArtTransform = () => {
+		const artScale = contentScale * artZoom
+		const scaledWidth = boardWidth * artScale
+		const scaledHeight = boardHeight * artScale
+		const maxPanX = Math.max(0, (scaledWidth - artViewportWidth) * 0.5)
+		const maxPanY = Math.max(0, (scaledHeight - artViewportHeight) * 0.5)
+
+		artPanX = clamp(artPanX, -maxPanX, maxPanX)
+		artPanY = clamp(artPanY, -maxPanY, maxPanY)
+
+		const worldX = artBaseX + artPanX
+		const worldY = artBaseY + artPanY
+
+		board.position.set(worldX, worldY)
+		hintBoard.position.set(worldX, worldY)
+		overlayBoard.position.set(worldX, worldY)
+		lineBoard.position.set(worldX, worldY)
+		underlayBoard.position.set(worldX, worldY)
+
+		board.scale.set(artScale)
+		hintBoard.scale.set(artScale)
+		overlayBoard.scale.set(artScale)
+		lineBoard.scale.set(artScale)
+		underlayBoard.scale.set(artScale)
+		updateZoomOutButtonState()
+	}
+
+	const zoomArtAround = (nextZoom: number, focus: { x: number; y: number }) => {
+		const clampedZoom = clamp(nextZoom, ART_MIN_ZOOM, ART_MAX_ZOOM)
+		if (!Number.isFinite(clampedZoom)) {
+			return
+		}
+
+		const currentScale = contentScale * artZoom
+		const nextScale = contentScale * clampedZoom
+		if (Math.abs(nextScale - currentScale) < 0.0001) {
+			return
+		}
+
+		const currentX = artBaseX + artPanX
+		const currentY = artBaseY + artPanY
+		const ratio = nextScale / currentScale
+		const nextX = focus.x - (focus.x - currentX) * ratio
+		const nextY = focus.y - (focus.y - currentY) * ratio
+
+		artZoom = clampedZoom
+		artPanX = nextX - artBaseX
+		artPanY = nextY - artBaseY
+	}
+
+	const artMask = new Graphics()
+	artMask
+		.rect(
+			artBaseX - artViewportWidth * 0.5,
+			artBaseY - artViewportHeight * 0.5,
+			artViewportWidth,
+			artViewportHeight,
+		)
+		.fill(0xffffff)
+	artMask.alpha = 0.001
+	artMask.eventMode = 'none'
+	root.addChild(artMask)
+
+	board.mask = artMask
+	hintBoard.mask = artMask
+	overlayBoard.mask = artMask
+	lineBoard.mask = artMask
+	underlayBoard.mask = artMask
+
+	const gesturePointers = new Map<number, { x: number; y: number }>()
+	let panPointerId: number | null = null
+	let panStartPoint = { x: 0, y: 0 }
+	let panStartOffset = { x: 0, y: 0 }
+	let pinchPrevDistance = 0
+	let pinchPrevCenter = { x: 0, y: 0 }
+
+	const getFirstTwoPointers = () => {
+		const list = Array.from(gesturePointers.values())
+		return list.length >= 2 ? [list[0], list[1]] : null
+	}
+
+	const restartPanFromPointer = (pointerId: number) => {
+		const point = gesturePointers.get(pointerId)
+		if (!point) {
+			panPointerId = null
+			return
+		}
+
+		panPointerId = pointerId
+		panStartPoint = { x: point.x, y: point.y }
+		panStartOffset = { x: artPanX, y: artPanY }
+	}
+
+	const onArtGesturePointerDown = (event: any) => {
+		const local = root.toLocal(event.global)
+		if (!isInsideArtViewport(local)) {
+			return
+		}
+
+		gesturePointers.set(event.pointerId, { x: local.x, y: local.y })
+		if (gesturePointers.size === 1) {
+			restartPanFromPointer(event.pointerId)
+			return
+		}
+
+		const pair = getFirstTwoPointers()
+		if (!pair) {
+			return
+		}
+
+		panPointerId = null
+		pinchPrevDistance = distanceBetweenPoints(pair[0], pair[1])
+		pinchPrevCenter = midpointBetweenPoints(pair[0], pair[1])
+	}
+
+	const onArtGesturePointerMove = (event: any) => {
+		if (!gesturePointers.has(event.pointerId)) {
+			return
+		}
+
+		const local = root.toLocal(event.global)
+		gesturePointers.set(event.pointerId, { x: local.x, y: local.y })
+
+		const pair = getFirstTwoPointers()
+		if (pair) {
+			const pinchDistance = distanceBetweenPoints(pair[0], pair[1])
+			const pinchCenter = midpointBetweenPoints(pair[0], pair[1])
+			const centerDeltaX = pinchCenter.x - pinchPrevCenter.x
+			const centerDeltaY = pinchCenter.y - pinchPrevCenter.y
+
+			artPanX += centerDeltaX
+			artPanY += centerDeltaY
+
+			if (pinchPrevDistance > 0 && pinchDistance > 0) {
+				const zoomRatio = pinchDistance / pinchPrevDistance
+				zoomArtAround(artZoom * zoomRatio, pinchCenter)
+			}
+
+			pinchPrevDistance = pinchDistance
+			pinchPrevCenter = pinchCenter
+			lastGestureMoveAt = performance.now()
+			applyArtTransform()
+			return
+		}
+
+		if (panPointerId !== event.pointerId) {
+			return
+		}
+
+		const deltaX = local.x - panStartPoint.x
+		const deltaY = local.y - panStartPoint.y
+		artPanX = panStartOffset.x + deltaX
+		artPanY = panStartOffset.y + deltaY
+		if (Math.abs(deltaX) > ART_PAN_GESTURE_THRESHOLD || Math.abs(deltaY) > ART_PAN_GESTURE_THRESHOLD) {
+			lastGestureMoveAt = performance.now()
+		}
+		applyArtTransform()
+	}
+
+	const onArtGesturePointerUp = (event: any) => {
+		if (!gesturePointers.has(event.pointerId)) {
+			return
+		}
+
+		gesturePointers.delete(event.pointerId)
+		if (gesturePointers.size >= 2) {
+			const pair = getFirstTwoPointers()
+			if (pair) {
+				pinchPrevDistance = distanceBetweenPoints(pair[0], pair[1])
+				pinchPrevCenter = midpointBetweenPoints(pair[0], pair[1])
+			}
+			return
+		}
+
+		pinchPrevDistance = 0
+		if (gesturePointers.size === 1) {
+			const [remainingId] = Array.from(gesturePointers.keys())
+			restartPanFromPointer(remainingId)
+			return
+		}
+
+		panPointerId = null
+	}
+
+	root.onpointerdown = onArtGesturePointerDown
+	root.onglobalpointermove = onArtGesturePointerMove
+	root.onpointerup = onArtGesturePointerUp
+	root.onpointerupoutside = onArtGesturePointerUp
+	root.onpointercancel = onArtGesturePointerUp
+	root.onwheel = (event: any) => {
+		const local = root.toLocal(event.global)
+		if (!isInsideArtViewport(local)) {
+			return
+		}
+
+		const zoomFactor = Math.exp(-event.deltaY * WHEEL_ZOOM_SENSITIVITY)
+		zoomArtAround(artZoom * zoomFactor, local)
+		lastGestureMoveAt = performance.now()
+		applyArtTransform()
+	}
+
+	applyArtTransform()
 	paletteContainer.position.set(0, paletteCenterY * contentScale)
 	paletteContainer.scale.set(contentScale)
 
@@ -776,7 +1086,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 		entry.graphics.eventMode = 'static'
 		entry.graphics.cursor = 'pointer'
-		entry.graphics.onpointerdown = (event) => {
+		entry.graphics.onpointertap = (event) => {
+			if (performance.now() - lastGestureMoveAt < PAINT_TAP_GUARD_MS) {
+				return
+			}
 			if (paintState.get(entry.index) || paintInProgress.has(entry.index)) {
 				return
 			}
@@ -842,6 +1155,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	root.on('removed', () => {
 		paintState.clear()
 		paintInProgress.clear()
+		gesturePointers.clear()
+		panPointerId = null
+		zoomOutTween?.kill()
+		zoomOutTween = null
 		for (const tween of activeRevealTweens) {
 			tween.kill()
 		}

@@ -53,6 +53,7 @@ import FX_SMOKE_ATLAS_SRC from './dist/FX_Smoke_atlas.png'
 import AIM_DRAG_SHEET_SRC from './dist/aim_drag_sheet.json'
 import EXPLOSION_PARTICLES_SHEET_SRC from './dist/explosion_particles_sheet.json'
 import FX_SMOKE_SHEET_SRC from './dist/FX_Smoke_sheet.json'
+import ZOOM_OUT_ICON_SRC from './dist/Zoom_out_icon.png'
 import EN_US_SRC from './dist/en_US.png'
 import EN_US_SPRITESHEET_SRC from './dist/en_US_spritesheet.json'
 import UI_SRC from './dist/ui.png'
@@ -432,6 +433,13 @@ export default {
             loadParser: "sheet",
             data: undefined,
             mime: 'application/json',
+        },
+        {
+            alias: "Zoom_out_icon",
+            src: ZOOM_OUT_ICON_SRC,
+            loadParser: undefined,
+            data: undefined,
+            mime: 'image/png',
         },
         {
             alias: "en_US",

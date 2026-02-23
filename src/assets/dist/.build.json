@@ -561,6 +561,12 @@
             "pipeline": {}
         },
         {
+            "name": "Zoom_out_icon",
+            "outFileName": "Zoom_out_icon.png",
+            "hash": "179942",
+            "bundle": "main"
+        },
+        {
             "name": "en_US",
             "outFileName": "en_US.png",
             "hash": "85b054",

@@ -57,6 +57,7 @@ export enum AssetKeys {
     AIM_DRAG_SHEET = "aim_drag_sheet",
     EXPLOSION_PARTICLES_SHEET = "explosion_particles_sheet",
     FX_SMOKE_SHEET = "FX_Smoke_sheet",
+    ZOOM_OUT_ICON = "Zoom_out_icon",
     EN_US = "en_US",
     BUTTON_CONTINUE_EN = "Button_continue_EN",
     LOGO = "logo",
