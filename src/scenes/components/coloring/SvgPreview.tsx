@@ -55,8 +55,6 @@ const SELECTED_PROGRESS_COLOR = 0xffdf55
 const ZONE_LABEL_MIN_SIZE = 8
 const ZONE_LABEL_MAX_SIZE = 24
 const ZONE_LABEL_FIT_PADDING = 1.5
-const ZONE_LABEL_NUDGE_STEP_MIN = 2
-const ZONE_LABEL_NUDGE_STEP_MAX = 10
 
 function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value))
@@ -308,8 +306,9 @@ function isPointInsideShapeLocal(
 	graphics: Graphics,
 	point: { x: number; y: number },
 ): boolean {
-	const worldPoint = graphics.toGlobal(point)
-	return graphics.containsPoint(worldPoint)
+	// graphics.context.containsPoint tests in LOCAL coordinate space directly,
+	// without going through worldTransform (which may be stale before first render).
+	return (graphics as any).context?.containsPoint(point) ?? false
 }
 
 function mapLocalPointToParentSpace(
@@ -363,79 +362,102 @@ function doesLabelFitInShape(
 	return true
 }
 
-function buildNudgeCandidates(
-	center: { x: number; y: number },
-	distance: number,
-): Array<{ x: number; y: number }> {
-	return [
-		{ x: center.x + distance, y: center.y },
-		{ x: center.x - distance, y: center.y },
-		{ x: center.x, y: center.y + distance },
-		{ x: center.x, y: center.y - distance },
-	]
-}
-
+/**
+ * Finds the best position for a zone label inside a (potentially non-convex)
+ * Graphics shape.
+ *
+ * Primary result: visual centroid (average of all interior grid samples).
+ * For convex and smooth shapes this is always well-centred.
+ * For non-convex shapes (crescent, ring) the centroid can fall outside;
+ * in that case we fall back to the grid point that fits the most label corners.
+ */
 function findLabelCenterByNudging(
 	graphics: Graphics,
 	bounds: { x: number; y: number; width: number; height: number },
 	halfWidth: number,
 	halfHeight: number,
 ): { point: { x: number; y: number }; fullyInside: boolean } {
-	const center = {
-		x: bounds.x + bounds.width * 0.5,
-		y: bounds.y + bounds.height * 0.5,
-	}
+	// Grid step ≤ label half-size so thin zones are never missed.
+	const MAX_STEPS = 60
+	const minHalf = Math.min(halfWidth, halfHeight)
+	const stepsX = Math.min(MAX_STEPS, Math.max(10, Math.ceil(bounds.width / minHalf)))
+	const stepsY = Math.min(MAX_STEPS, Math.max(10, Math.ceil(bounds.height / minHalf)))
+	const stepX = bounds.width / stepsX
+	const stepY = bounds.height / stepsY
 
-	if (doesLabelFitInShape(graphics, center, halfWidth, halfHeight)) {
-		return {
-			point: center,
-			fullyInside: true,
-		}
-	}
+	const cornerOffsets = [
+		{ x: halfWidth, y: 0 },
+		{ x: -halfWidth, y: 0 },
+		{ x: 0, y: halfHeight },
+		{ x: 0, y: -halfHeight },
+		{ x: halfWidth, y: halfHeight },
+		{ x: halfWidth, y: -halfHeight },
+		{ x: -halfWidth, y: halfHeight },
+		{ x: -halfWidth, y: -halfHeight },
+	]
 
-	const step = clamp(
-		Math.min(bounds.width, bounds.height) * 0.12,
-		ZONE_LABEL_NUDGE_STEP_MIN,
-		ZONE_LABEL_NUDGE_STEP_MAX,
-	)
-	const maxDistance = Math.max(bounds.width, bounds.height) +
-		Math.max(halfWidth, halfHeight) * 2
+	let sumX = 0
+	let sumY = 0
+	let count = 0
+	let bestPoint: { x: number; y: number } | null = null
+	let bestScore = -1
 
-	for (let distance = step; distance <= maxDistance; distance += step) {
-		const candidates = buildNudgeCandidates(center, distance)
-		for (const candidate of candidates) {
-			if (doesLabelFitInShape(graphics, candidate, halfWidth, halfHeight)) {
-				return {
-					point: candidate,
-					fullyInside: true,
+	for (let iy = 0; iy <= stepsY; iy++) {
+		for (let ix = 0; ix <= stepsX; ix++) {
+			const candidate = {
+				x: bounds.x + ix * stepX,
+				y: bounds.y + iy * stepY,
+			}
+
+			if (!isPointInsideShapeLocal(graphics, candidate)) {
+				continue
+			}
+
+			sumX += candidate.x
+			sumY += candidate.y
+			count++
+
+			// Score by how many label corners fit at 1× scale.
+			let score = 0
+			for (const off of cornerOffsets) {
+				if (
+					isPointInsideShapeLocal(graphics, {
+						x: candidate.x + off.x,
+						y: candidate.y + off.y,
+					})
+				) {
+					score++
 				}
+			}
+
+			if (score > bestScore) {
+				bestScore = score
+				bestPoint = candidate
 			}
 		}
 	}
 
-	if (isPointInsideShapeLocal(graphics, center)) {
+	// No interior points at all — fall back to bounding-box centre.
+	if (count === 0 || bestPoint === null) {
 		return {
-			point: center,
+			point: { x: bounds.x + bounds.width * 0.5, y: bounds.y + bounds.height * 0.5 },
 			fullyInside: false,
 		}
 	}
 
-	for (let distance = step; distance <= maxDistance; distance += step) {
-		const candidates = buildNudgeCandidates(center, distance)
-		for (const candidate of candidates) {
-			if (isPointInsideShapeLocal(graphics, candidate)) {
-				return {
-					point: candidate,
-					fullyInside: false,
-				}
-			}
-		}
+	// Visual centroid — naturally well-centred for convex/smooth shapes.
+	const centroid = { x: sumX / count, y: sumY / count }
+
+	// If centroid is inside the shape, always prefer it: it is the most
+	// "average" interior position and thus visually centred without score noise.
+	if (isPointInsideShapeLocal(graphics, centroid)) {
+		const fullyInside = doesLabelFitInShape(graphics, centroid, halfWidth, halfHeight)
+		return { point: centroid, fullyInside }
 	}
 
-	return {
-		point: center,
-		fullyInside: false,
-	}
+	// Centroid fell into a hole (donut / crescent) — use the best grid point.
+	const fullyInside = doesLabelFitInShape(graphics, bestPoint, halfWidth, halfHeight)
+	return { point: bestPoint, fullyInside }
 }
 
 export function SvgPreview({ x, y }: SvgPreviewProps) {
