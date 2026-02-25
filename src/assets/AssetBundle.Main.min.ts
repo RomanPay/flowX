@@ -48,8 +48,15 @@ import TOBI_DIGITS_OUTLINE_PAGE_SRC from './dist/tobi_digits_outline_page.png?co
 import ANIM_DRAG_ATLAS_SRC from './dist/anim_drag_atlas.png?compress'
 import BG_ALPHA_SRC from './dist/bg_alpha.jpg?compress'
 import DEBUG_CAMERA_SRC from './dist/debug_camera.png?compress'
+import ENCARD_IMAGE_1_SRC from './dist/Encard_image_1.png?compress'
+import ENCARD_IMAGE_2_SRC from './dist/Encard_image_2.png?compress'
+import ENCARD_IMAGE_3_SRC from './dist/Encard_image_3.png?compress'
 import EXPLOSION_PARTICLES_ATLAS_SRC from './dist/explosion_particles_atlas.png?compress'
 import FX_SMOKE_ATLAS_SRC from './dist/FX_Smoke_atlas.png?compress'
+import HANDHINT_SRC from './dist/HandHint.png?compress'
+import HINTICON_SRC from './dist/HintIcon.png?compress'
+import LOGO_ENDCARD_SRC from './dist/Logo_Endcard.png?compress'
+import OVER_1000_PICTURES_TEXT_SRC from './dist/Over +1000 Pictures!_text.png?compress'
 import AIM_DRAG_SHEET_SRC from './dist/aim_drag_sheet.json?compress'
 import EXPLOSION_PARTICLES_SHEET_SRC from './dist/explosion_particles_sheet.json?compress'
 import FX_SMOKE_SHEET_SRC from './dist/FX_Smoke_sheet.json?compress'
@@ -400,6 +407,27 @@ export default {
             mime: 'image/png',
         },
         {
+            alias: "Encard_image_1",
+            bin: ENCARD_IMAGE_1_SRC,
+            loadParser: undefined,
+            data: undefined,
+            mime: 'image/png',
+        },
+        {
+            alias: "Encard_image_2",
+            bin: ENCARD_IMAGE_2_SRC,
+            loadParser: undefined,
+            data: undefined,
+            mime: 'image/png',
+        },
+        {
+            alias: "Encard_image_3",
+            bin: ENCARD_IMAGE_3_SRC,
+            loadParser: undefined,
+            data: undefined,
+            mime: 'image/png',
+        },
+        {
             alias: "explosion_particles_atlas",
             bin: EXPLOSION_PARTICLES_ATLAS_SRC,
             loadParser: undefined,
@@ -409,6 +437,34 @@ export default {
         {
             alias: "FX_Smoke_atlas",
             bin: FX_SMOKE_ATLAS_SRC,
+            loadParser: undefined,
+            data: undefined,
+            mime: 'image/png',
+        },
+        {
+            alias: "HandHint",
+            bin: HANDHINT_SRC,
+            loadParser: undefined,
+            data: undefined,
+            mime: 'image/png',
+        },
+        {
+            alias: "HintIcon",
+            bin: HINTICON_SRC,
+            loadParser: undefined,
+            data: undefined,
+            mime: 'image/png',
+        },
+        {
+            alias: "Logo_Endcard",
+            bin: LOGO_ENDCARD_SRC,
+            loadParser: undefined,
+            data: undefined,
+            mime: 'image/png',
+        },
+        {
+            alias: "Over +1000 Pictures!_text",
+            bin: OVER_1000_PICTURES_TEXT_SRC,
             loadParser: undefined,
             data: undefined,
             mime: 'image/png',

@@ -7,10 +7,10 @@ export default () => (
 	<Container>
 		<UiLayer
 			label='PlayableSquare'
-			dimensions={{ x: 1080, y: 1080 }}
+			dimensions={{ x: 1080, y: 1920 }}
 			centerOnStage={true}
 		>
-			<SvgPreview x={540} y={540} />
+			<SvgPreview x={540} y={960} />
 		</UiLayer>
 		<SoundBus />
 	</Container>

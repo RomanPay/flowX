@@ -17,11 +17,15 @@ export default ({ mode }) => {
 	} = env
 
 	return defineConfig({
+		logLevel: 'error',
 		base: '',
 		root: './src',
 		publicDir: false,
 		server: {
 			open: IN_FILE,
+			hmr: {
+				overlay: false,
+			},
 		},
 		plugins: [
 			tsconfigPaths(),

@@ -2,8 +2,8 @@
 	"frames": {
 		"Button_continue_EN": {
 			"frame": {
-				"x": 118,
-				"y": 1254,
+				"x": 223,
+				"y": 3,
 				"w": 374,
 				"h": 133
 			},
@@ -22,28 +22,48 @@
 		},
 		"logo": {
 			"frame": {
-				"x": 3,
-				"y": 3,
-				"w": 1247,
-				"h": 991
+				"x": 118,
+				"y": 552,
+				"w": 242,
+				"h": 112
+			},
+			"rotated": false,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 242,
+				"h": 112
+			},
+			"sourceSize": {
+				"w": 242,
+				"h": 112
+			}
+		},
+		"Play_now_botton": {
+			"frame": {
+				"x": 354,
+				"y": 668,
+				"w": 263,
+				"h": 133
 			},
 			"rotated": true,
 			"trimmed": false,
 			"spriteSourceSize": {
 				"x": 0,
 				"y": 0,
-				"w": 1247,
-				"h": 991
+				"w": 263,
+				"h": 133
 			},
 			"sourceSize": {
-				"w": 1247,
-				"h": 991
+				"w": 263,
+				"h": 133
 			}
 		},
 		"SORT_THEM": {
 			"frame": {
 				"x": 3,
-				"y": 1254,
+				"y": 3,
 				"w": 675,
 				"h": 111
 			},
@@ -60,10 +80,50 @@
 				"h": 119
 			}
 		},
-		"text_continue": {
+		"Tap_to_color_icon": {
 			"frame": {
 				"x": 3,
-				"y": 1980,
+				"y": 682,
+				"w": 284,
+				"h": 347
+			},
+			"rotated": true,
+			"trimmed": true,
+			"spriteSourceSize": {
+				"x": 5,
+				"y": 0,
+				"w": 284,
+				"h": 347
+			},
+			"sourceSize": {
+				"w": 289,
+				"h": 353
+			}
+		},
+		"Tap_to_Color_text": {
+			"frame": {
+				"x": 118,
+				"y": 3,
+				"w": 545,
+				"h": 101
+			},
+			"rotated": true,
+			"trimmed": false,
+			"spriteSourceSize": {
+				"x": 0,
+				"y": 0,
+				"w": 545,
+				"h": 101
+			},
+			"sourceSize": {
+				"w": 545,
+				"h": 101
+			}
+		},
+		"text_continue": {
+			"frame": {
+				"x": 258,
+				"y": 970,
 				"w": 234,
 				"h": 42
 			},
@@ -83,7 +143,7 @@
 		"text_try_again": {
 			"frame": {
 				"x": 3,
-				"y": 1933,
+				"y": 970,
 				"w": 251,
 				"h": 43
 			},
@@ -105,8 +165,8 @@
 		"image": "en_US",
 		"format": "RGBA8888",
 		"size": {
-			"w": 1024,
-			"h": 2048
+			"w": 512,
+			"h": 1024
 		},
 		"scale": "1"
 	}

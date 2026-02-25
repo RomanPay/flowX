@@ -24,10 +24,10 @@ export default {
 		},
 
 		LOGO: {
-			alignment: { x: 1, y: 0 },
-			anchor: { x: 1, y: 0 },
-			scale: { x: 0.22, y: 0.22 },
-			pivot: { x: 100, y: -100 },
+			alignment: { x: 0, y: 0 },
+			anchor: { x: 0, y: 0 },
+			scale: { x: 1, y: 1 },
+			pivot: { x: - 200, y: -100 },
 		},
 
 		SORT_THEM_TITLE: {

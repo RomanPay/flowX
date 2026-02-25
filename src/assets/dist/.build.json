@@ -525,6 +525,24 @@
             "bundle": "main"
         },
         {
+            "name": "Encard_image_1",
+            "outFileName": "Encard_image_1.png",
+            "hash": "84acdc",
+            "bundle": "main"
+        },
+        {
+            "name": "Encard_image_2",
+            "outFileName": "Encard_image_2.png",
+            "hash": "eae94e",
+            "bundle": "main"
+        },
+        {
+            "name": "Encard_image_3",
+            "outFileName": "Encard_image_3.png",
+            "hash": "aa4411",
+            "bundle": "main"
+        },
+        {
             "name": "explosion_particles_atlas",
             "outFileName": "explosion_particles_atlas.png",
             "hash": "f622f7",
@@ -534,6 +552,30 @@
             "name": "FX_Smoke_atlas",
             "outFileName": "FX_Smoke_atlas.png",
             "hash": "683b4e",
+            "bundle": "main"
+        },
+        {
+            "name": "HandHint",
+            "outFileName": "HandHint.png",
+            "hash": "1198b9",
+            "bundle": "main"
+        },
+        {
+            "name": "HintIcon",
+            "outFileName": "HintIcon.png",
+            "hash": "3628f7",
+            "bundle": "main"
+        },
+        {
+            "name": "Logo_Endcard",
+            "outFileName": "Logo_Endcard.png",
+            "hash": "9cedcc",
+            "bundle": "main"
+        },
+        {
+            "name": "Over +1000 Pictures!_text",
+            "outFileName": "Over +1000 Pictures!_text.png",
+            "hash": "311ad3",
             "bundle": "main"
         },
         {
@@ -569,12 +611,15 @@
         {
             "name": "en_US",
             "outFileName": "en_US.png",
-            "hash": "85b054",
+            "hash": "e44235",
             "bundle": "main",
             "additionalKeys": [
                 "Button_continue_EN",
                 "logo",
+                "Play_now_botton",
                 "SORT_THEM",
+                "Tap_to_color_icon",
+                "Tap_to_Color_text",
                 "text_continue",
                 "text_try_again"
             ],
@@ -586,7 +631,10 @@
                         "files": [
                             "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\Button_continue_EN.png",
                             "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\logo.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\Play_now_botton.png",
                             "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\SORT_THEM.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\Tap_to_color_icon.png",
+                            "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\Tap_to_Color_text.png",
                             "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\text_continue.png",
                             "C:\\Work\\Nowherepro\\FlowX\\src\\assets\\sources\\spritesheets\\en_US\\text_try_again.png"
                         ],
