@@ -1,12 +1,18 @@
 import SampleColoringSvg from '@/assets/sources/svg/sample_coloring.svg?raw'
 import PeacockSvg from '@/assets/sources/svg/peacock.svg?raw'
-import { EventEmitter, EngineEvents, GameModel, inject } from '@/engine'
+import { EngineEvents, EventEmitter, GameModel, inject } from '@/engine'
 import { Container, jsx } from '@/engine/jsx'
 import { parseSvgGraphics, renderParsedSvgGraphics } from '@/components/svg'
 import { createPackshotOverlay } from './PackshotOverlay'
-import { createHudOverlay } from './HudOverlay'
+import { createHudOverlay, HUD_OVERLAY_DEFAULT_CONFIG } from './HudOverlay'
 import { createStartScreenLayer } from './StartScreenLayer'
-import { Graphics, Rectangle, Sprite as PixiSprite, Text, Texture, TilingSprite } from 'pixi.js'
+import {
+	Graphics,
+	Sprite as PixiSprite,
+	Text,
+	Texture,
+	TilingSprite,
+} from 'pixi.js'
 import { AssetKeys } from '@/assets/AssetKeys'
 import gsap from 'gsap'
 
@@ -22,8 +28,8 @@ const zoneLabelEditorEnabled = urlSearchParams.get('labelsEdit') === '1' ||
 type CompletionMode = 'full' | 'taps' | 'zones'
 const completionModeParam = (
 	urlSearchParams.get('completeMode') ??
-	urlSearchParams.get('completionMode') ??
-	'taps'
+		urlSearchParams.get('completionMode') ??
+		'taps'
 ).toLowerCase()
 const completionMode: CompletionMode = completionModeParam === 'full'
 	? 'full'
@@ -33,14 +39,16 @@ const completionMode: CompletionMode = completionModeParam === 'full'
 const completionTapsTarget = Math.max(
 	1,
 	Number.parseInt(
-		urlSearchParams.get('completeTaps') ?? urlSearchParams.get('completionTaps') ?? '1',
+		urlSearchParams.get('completeTaps') ??
+			urlSearchParams.get('completionTaps') ?? '1',
 		10,
 	) || 1,
 )
 const completionZonesTarget = Math.max(
 	1,
 	Number.parseInt(
-		urlSearchParams.get('completeZones') ?? urlSearchParams.get('completionZones') ?? '1',
+		urlSearchParams.get('completeZones') ??
+			urlSearchParams.get('completionZones') ?? '1',
 		10,
 	) || 1,
 )
@@ -77,15 +85,14 @@ const HINT_PATTERN_OPACITY = 1
 const DESIGN_SAFE_WIDTH = 1080
 const DESIGN_SAFE_HEIGHT = 1920
 const SCENE_BG_COLOR = 0x665d5f
-const SCENE_SIDE_PADDING = 56
-const TOP_CONTENT_PADDING = 48
+const HUD_LAYOUT = HUD_OVERLAY_DEFAULT_CONFIG
 const ART_TOP_PADDING_PORTRAIT = 392
 const ART_TOP_PADDING_LANDSCAPE = 24
 const ART_SIDE_PADDING = 56
 const ART_TO_PALETTE_GAP = 52
-const PALETTE_BOTTOM_MARGIN = 0
-const PALETTE_VIEWPORT_HEIGHT = 160
-const PALETTE_BACKGROUND_COLOR = 0x716a6c
+const PALETTE_BOTTOM_MARGIN = HUD_LAYOUT.paletteBottomMargin
+const PALETTE_VIEWPORT_HEIGHT = HUD_LAYOUT.paletteHeight
+const PALETTE_BACKGROUND_COLOR = HUD_LAYOUT.paletteBackgroundColor
 const PALETTE_ITEM_RADIUS = 66
 const PALETTE_ITEM_SPACING = 150
 const PALETTE_SIDE_PADDING = 28
@@ -98,9 +105,6 @@ const PALETTE_SELECTED_BASE_SCALE = 1.04
 const PALETTE_SELECTED_BASE_RISE = 4
 const PALETTE_LINK_SEGMENT_TOP = 0.34
 const PALETTE_LINK_SEGMENT_WAVE = 0.15
-const PALETTE_LANDSCAPE_RATIO_MIN = 1
-const PALETTE_LANDSCAPE_RATIO_MAX = 5
-const PALETTE_LANDSCAPE_SCALE_MAX = 5
 const HINT_ZONE_ALPHA = 0
 const DEFAULT_ZONE_ALPHA = 1
 const FILL_REVEAL_DURATION = 0.28
@@ -110,10 +114,8 @@ const ART_MAX_ZOOM = 8
 const ART_PAN_GESTURE_THRESHOLD = 6
 const PAINT_TAP_GUARD_MS = 120
 const WHEEL_ZOOM_SENSITIVITY = 0.0016
-const ZOOM_OUT_BUTTON_SIZE = 112
-const ZOOM_OUT_BUTTON_MARGIN = 18
-const HINT_BUTTON_SIZE = 112
-const HINT_BUTTON_MARGIN = 18
+const ZOOM_OUT_BUTTON_SIZE = HUD_LAYOUT.zoomOutButtonSize
+const HINT_BUTTON_SIZE = HUD_LAYOUT.hintButtonSize
 const HINTS_TOTAL = 3
 const HINT_FOCUS_ZOOM = 2.2
 const HINT_FOCUS_DURATION = 0.34
@@ -134,7 +136,8 @@ const ZONE_MERGES_STORAGE_PREFIX = 'coloring_zone_merges_v1'
 const ZONE_LABEL_EDITOR_SCALE_STEP = 1.08
 const ZONE_LABEL_EDITOR_SCALE_MIN = 0.45
 const ZONE_LABEL_EDITOR_SCALE_MAX = 3
-const ZONE_AUTO_BLACK_OVERRIDES_STORAGE_PREFIX = 'coloring_zone_autoblack_overrides_v1'
+const ZONE_AUTO_BLACK_OVERRIDES_STORAGE_PREFIX =
+	'coloring_zone_autoblack_overrides_v1'
 const AUTO_BLACK_THIN_ZONES_ENABLED = true
 const AUTO_BLACK_THIN_COLOR_FILTER_ENABLED = false
 const AUTO_BLACK_THIN_ALLOWED_COLORS = new Set<number>([
@@ -482,10 +485,12 @@ function doesLabelFitInShape(
 	]
 
 	for (const offset of offsets) {
-		if (!isPointInsideShapeLocal(graphics, {
-			x: center.x + offset.x,
-			y: center.y + offset.y,
-		})) {
+		if (
+			!isPointInsideShapeLocal(graphics, {
+				x: center.x + offset.x,
+				y: center.y + offset.y,
+			})
+		) {
 			return false
 		}
 	}
@@ -511,8 +516,14 @@ function findLabelCenterByNudging(
 	// Grid step ≤ label half-size so thin zones are never missed.
 	const MAX_STEPS = 60
 	const minHalf = Math.min(halfWidth, halfHeight)
-	const stepsX = Math.min(MAX_STEPS, Math.max(10, Math.ceil(bounds.width / minHalf)))
-	const stepsY = Math.min(MAX_STEPS, Math.max(10, Math.ceil(bounds.height / minHalf)))
+	const stepsX = Math.min(
+		MAX_STEPS,
+		Math.max(10, Math.ceil(bounds.width / minHalf)),
+	)
+	const stepsY = Math.min(
+		MAX_STEPS,
+		Math.max(10, Math.ceil(bounds.height / minHalf)),
+	)
 	const stepX = bounds.width / stepsX
 	const stepY = bounds.height / stepsY
 
@@ -571,7 +582,10 @@ function findLabelCenterByNudging(
 	// No interior points at all — fall back to bounding-box centre.
 	if (count === 0 || bestPoint === null) {
 		return {
-			point: { x: bounds.x + bounds.width * 0.5, y: bounds.y + bounds.height * 0.5 },
+			point: {
+				x: bounds.x + bounds.width * 0.5,
+				y: bounds.y + bounds.height * 0.5,
+			},
 			fullyInside: false,
 		}
 	}
@@ -582,12 +596,22 @@ function findLabelCenterByNudging(
 	// If centroid is inside the shape, always prefer it: it is the most
 	// "average" interior position and thus visually centred without score noise.
 	if (isPointInsideShapeLocal(graphics, centroid)) {
-		const fullyInside = doesLabelFitInShape(graphics, centroid, halfWidth, halfHeight)
+		const fullyInside = doesLabelFitInShape(
+			graphics,
+			centroid,
+			halfWidth,
+			halfHeight,
+		)
 		return { point: centroid, fullyInside }
 	}
 
 	// Centroid fell into a hole (donut / crescent) — use the best grid point.
-	const fullyInside = doesLabelFitInShape(graphics, bestPoint, halfWidth, halfHeight)
+	const fullyInside = doesLabelFitInShape(
+		graphics,
+		bestPoint,
+		halfWidth,
+		halfHeight,
+	)
 	return { point: bestPoint, fullyInside }
 }
 
@@ -611,12 +635,15 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	hintPattern.mask = hintMaskRendered.root
 	hintPatternBoard.addChild(hintPattern, hintMaskRendered.root)
 
-	const zoneAutoBlackOverridesStorageKey = `${ZONE_AUTO_BLACK_OVERRIDES_STORAGE_PREFIX}:${zoneLabelLayoutId}`
+	const zoneAutoBlackOverridesStorageKey =
+		`${ZONE_AUTO_BLACK_OVERRIDES_STORAGE_PREFIX}:${zoneLabelLayoutId}`
 	const zoneAutoBlackOverrideByIndex = new Map<number, 1 | -1>()
 
 	const loadZoneAutoBlackOverrides = () => {
 		try {
-			const raw = globalThis.localStorage?.getItem(zoneAutoBlackOverridesStorageKey)
+			const raw = globalThis.localStorage?.getItem(
+				zoneAutoBlackOverridesStorageKey,
+			)
 			if (!raw) {
 				return
 			}
@@ -639,7 +666,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			for (const [index, mode] of zoneAutoBlackOverrideByIndex.entries()) {
 				serialized[String(index)] = mode
 			}
-			globalThis.localStorage?.setItem(zoneAutoBlackOverridesStorageKey, JSON.stringify(serialized))
+			globalThis.localStorage?.setItem(
+				zoneAutoBlackOverridesStorageKey,
+				JSON.stringify(serialized),
+			)
 		} catch (error) {
 			console.warn('[SvgPreview] Failed to save auto-black overrides', error)
 		}
@@ -663,10 +693,16 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	if (AUTO_BLACK_THIN_ZONES_ENABLED) {
 		for (const entry of rendered.entries) {
 			const sourceColor = entry.shape.style.fill
-			if (sourceColor === null || sourceColor === undefined || isAutoBlackColor(sourceColor)) {
+			if (
+				sourceColor === null || sourceColor === undefined ||
+				isAutoBlackColor(sourceColor)
+			) {
 				continue
 			}
-			if (AUTO_BLACK_THIN_COLOR_FILTER_ENABLED && !AUTO_BLACK_THIN_ALLOWED_COLORS.has(sourceColor)) {
+			if (
+				AUTO_BLACK_THIN_COLOR_FILTER_ENABLED &&
+				!AUTO_BLACK_THIN_ALLOWED_COLORS.has(sourceColor)
+			) {
 				continue
 			}
 
@@ -701,7 +737,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			continue
 		}
 
-		let shouldAutoPaint = isAutoBlackColor(sourceColor) || thinAutoBlackIndices.has(entry.index)
+		let shouldAutoPaint = isAutoBlackColor(sourceColor) ||
+			thinAutoBlackIndices.has(entry.index)
 		const override = zoneAutoBlackOverrideByIndex.get(entry.index)
 		if (override === 1) {
 			shouldAutoPaint = true
@@ -760,7 +797,11 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		const redrawMask = () => {
 			revealMask
 				.clear()
-				.circle(localPoint.x, localPoint.y, Math.max(FILL_REVEAL_MIN_RADIUS, state.radius))
+				.circle(
+					localPoint.x,
+					localPoint.y,
+					Math.max(FILL_REVEAL_MIN_RADIUS, state.radius),
+				)
 				.fill(0xffffff)
 		}
 
@@ -908,7 +949,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	paletteOrder.forEach((palette, index) => {
 		palette.id = index + 1
 		palette.numberText.text = String(palette.id)
-		palette.displayProgress = palette.total > 0 ? clamp((palette.total - palette.remaining) / palette.total, 0, 1) : 1
+		palette.displayProgress = palette.total > 0
+			? clamp((palette.total - palette.remaining) / palette.total, 0, 1)
+			: 1
 	})
 	let selectedColor = paletteOrder[0]?.color
 	let paletteViewportWidth = DESIGN_SAFE_WIDTH
@@ -965,9 +1008,11 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const labelsBoard = zoneNumbersLayer
 	const lineBoard = lineRendered.root
 	const underlayBoard = underlay
-	const zoneLabelOverridesStorageKey = `${ZONE_LABEL_OVERRIDES_STORAGE_PREFIX}:${zoneLabelLayoutId}`
+	const zoneLabelOverridesStorageKey =
+		`${ZONE_LABEL_OVERRIDES_STORAGE_PREFIX}:${zoneLabelLayoutId}`
 	const zoneLabelOverrides = new Map<number, ZoneLabelOverride>()
-	const zoneMergesStorageKey = `${ZONE_MERGES_STORAGE_PREFIX}:${zoneLabelLayoutId}`
+	const zoneMergesStorageKey =
+		`${ZONE_MERGES_STORAGE_PREFIX}:${zoneLabelLayoutId}`
 	const zoneMergeGroupByIndex = new Map<number, number>()
 	let nextZoneMergeGroupId = 1
 	let pendingZoneMergeIndex: number | null = null
@@ -979,7 +1024,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				return
 			}
 
-			const parsed = JSON.parse(raw) as Record<string, Partial<ZoneLabelOverride>>
+			const parsed = JSON.parse(raw) as Record<
+				string,
+				Partial<ZoneLabelOverride>
+			>
 			for (const [key, value] of Object.entries(parsed)) {
 				const index = Number(key)
 				if (!Number.isInteger(index) || !value) {
@@ -989,14 +1037,20 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				const x = Number(value.x)
 				const y = Number(value.y)
 				const scale = Number(value.scale)
-				if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(scale)) {
+				if (
+					!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(scale)
+				) {
 					continue
 				}
 
 				zoneLabelOverrides.set(index, {
 					x,
 					y,
-					scale: clamp(scale, ZONE_LABEL_EDITOR_SCALE_MIN, ZONE_LABEL_EDITOR_SCALE_MAX),
+					scale: clamp(
+						scale,
+						ZONE_LABEL_EDITOR_SCALE_MIN,
+						ZONE_LABEL_EDITOR_SCALE_MAX,
+					),
 				})
 			}
 		} catch (error) {
@@ -1016,11 +1070,16 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			for (const [key, value] of Object.entries(parsed)) {
 				const index = Number(key)
 				const groupId = Number(value)
-				if (!Number.isInteger(index) || !Number.isFinite(groupId) || groupId <= 0) {
+				if (
+					!Number.isInteger(index) || !Number.isFinite(groupId) || groupId <= 0
+				) {
 					continue
 				}
 				const sourceColor = rendered.entries[index]?.shape.style.fill
-				if (sourceColor === null || sourceColor === undefined || autoPaintedIndices.has(index)) {
+				if (
+					sourceColor === null || sourceColor === undefined ||
+					autoPaintedIndices.has(index)
+				) {
 					continue
 				}
 				zoneMergeGroupByIndex.set(index, groupId)
@@ -1038,7 +1097,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			for (const [index, groupId] of zoneMergeGroupByIndex.entries()) {
 				serialized[String(index)] = groupId
 			}
-			globalThis.localStorage?.setItem(zoneMergesStorageKey, JSON.stringify(serialized))
+			globalThis.localStorage?.setItem(
+				zoneMergesStorageKey,
+				JSON.stringify(serialized),
+			)
 		} catch (error) {
 			console.warn('[SvgPreview] Failed to save zone merges', error)
 		}
@@ -1073,7 +1135,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		}
 
 		const mergedIndexes: number[] = []
-		for (const [memberIndex, memberGroupId] of zoneMergeGroupByIndex.entries()) {
+		for (
+			const [memberIndex, memberGroupId] of zoneMergeGroupByIndex.entries()
+		) {
 			if (memberGroupId !== groupId) {
 				continue
 			}
@@ -1096,7 +1160,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 	const getMergeGroupAnchorIndex = (groupId: number): number | null => {
 		let anchorIndex: number | null = null
-		for (const [memberIndex, memberGroupId] of zoneMergeGroupByIndex.entries()) {
+		for (
+			const [memberIndex, memberGroupId] of zoneMergeGroupByIndex.entries()
+		) {
 			if (memberGroupId !== groupId) {
 				continue
 			}
@@ -1141,7 +1207,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		) {
 			return false
 		}
-		if (autoPaintedIndices.has(firstIndex) || autoPaintedIndices.has(secondIndex)) {
+		if (
+			autoPaintedIndices.has(firstIndex) || autoPaintedIndices.has(secondIndex)
+		) {
 			return false
 		}
 
@@ -1189,7 +1257,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		const groups = new Map<number, number[]>()
 		for (const [index, groupId] of zoneMergeGroupByIndex.entries()) {
 			const sourceColor = rendered.entries[index]?.shape.style.fill
-			if (sourceColor === null || sourceColor === undefined || autoPaintedIndices.has(index)) {
+			if (
+				sourceColor === null || sourceColor === undefined ||
+				autoPaintedIndices.has(index)
+			) {
 				continue
 			}
 			const list = groups.get(groupId)
@@ -1224,7 +1295,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 					) {
 						continue
 					}
-					linkedColorCount.set(memberColor, (linkedColorCount.get(memberColor) ?? 0) + 1)
+					linkedColorCount.set(
+						memberColor,
+						(linkedColorCount.get(memberColor) ?? 0) + 1,
+					)
 				}
 			}
 
@@ -1260,7 +1334,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 		const segmentTopY = radius * PALETTE_LINK_SEGMENT_TOP
 		const segmentWave = radius * PALETTE_LINK_SEGMENT_WAVE
-		const xEdge = Math.sqrt(Math.max(0, radius * radius - segmentTopY * segmentTopY))
+		const xEdge = Math.sqrt(
+			Math.max(0, radius * radius - segmentTopY * segmentTopY),
+		)
 		const rightAngle = Math.atan2(segmentTopY, xEdge)
 		const leftAngle = Math.atan2(segmentTopY, -xEdge)
 
@@ -1296,7 +1372,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 					scale: Math.round(value.scale * 1000) / 1000,
 				}
 			}
-			globalThis.localStorage?.setItem(zoneLabelOverridesStorageKey, JSON.stringify(serialized))
+			globalThis.localStorage?.setItem(
+				zoneLabelOverridesStorageKey,
+				JSON.stringify(serialized),
+			)
 		} catch (error) {
 			console.warn('[SvgPreview] Failed to save zone label overrides', error)
 		}
@@ -1375,15 +1454,20 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	let paletteUiScale = 1
 
 	const getVisibleDesignSize = () => {
-		const viewportWidth = Number.isFinite(gameModel.width) && gameModel.width > 0
-			? gameModel.width
-			: DESIGN_SAFE_WIDTH
-		const viewportHeight = Number.isFinite(gameModel.height) && gameModel.height > 0
-			? gameModel.height
-			: DESIGN_SAFE_HEIGHT
+		const viewportWidth =
+			Number.isFinite(gameModel.width) && gameModel.width > 0
+				? gameModel.width
+				: DESIGN_SAFE_WIDTH
+		const viewportHeight =
+			Number.isFinite(gameModel.height) && gameModel.height > 0
+				? gameModel.height
+				: DESIGN_SAFE_HEIGHT
 		const fitScale = Math.max(
 			0.0001,
-			Math.min(viewportWidth / DESIGN_SAFE_WIDTH, viewportHeight / DESIGN_SAFE_HEIGHT),
+			Math.min(
+				viewportWidth / DESIGN_SAFE_WIDTH,
+				viewportHeight / DESIGN_SAFE_HEIGHT,
+			),
 		)
 		return {
 			width: viewportWidth / fitScale,
@@ -1391,60 +1475,11 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		}
 	}
 
-	const getPaletteUiScale = (visibleWidth: number, visibleHeight: number) => {
-		if (!(visibleWidth > 0 && visibleHeight > 0)) {
-			return 1
-		}
-		const ratio = visibleWidth / visibleHeight
-		const isLandscape = visibleWidth > visibleHeight
-		if (!isLandscape || ratio <= PALETTE_LANDSCAPE_RATIO_MIN) {
-			return 1
-		}
-		const t = clamp(
-			(ratio - PALETTE_LANDSCAPE_RATIO_MIN) /
-				(PALETTE_LANDSCAPE_RATIO_MAX - PALETTE_LANDSCAPE_RATIO_MIN),
-			0,
-			1,
-		)
-		return 1 + (PALETTE_LANDSCAPE_SCALE_MAX - 1) * t
+	const updatePaletteViewportGeometry = (nextPaletteViewportWidth: number) => {
+		paletteViewportWidth = Math.max(DESIGN_SAFE_WIDTH, nextPaletteViewportWidth)
 	}
 
-	const updatePaletteViewportGeometry = (nextVisibleWidth: number, nextVisibleHeight: number) => {
-		paletteUiScale = getPaletteUiScale(nextVisibleWidth, nextVisibleHeight)
-		paletteViewportWidth = Math.max(DESIGN_SAFE_WIDTH, nextVisibleWidth / paletteUiScale)
-		const halfWidth = paletteViewportWidth * 0.5
-
-		paletteBackground
-			.clear()
-			.rect(
-				-halfWidth,
-				-PALETTE_VIEWPORT_HEIGHT * 0.5,
-				paletteViewportWidth,
-				PALETTE_VIEWPORT_HEIGHT,
-			)
-			.fill({
-				color: PALETTE_BACKGROUND_COLOR,
-				alpha: 1,
-			})
-
-		paletteViewport.position.set(-halfWidth, 0)
-		paletteViewport.hitArea = new Rectangle(
-			0,
-			-PALETTE_VIEWPORT_HEIGHT * 0.5,
-			paletteViewportWidth,
-			PALETTE_VIEWPORT_HEIGHT,
-		)
-
-		paletteMask
-			.clear()
-			.rect(0, -PALETTE_VIEWPORT_HEIGHT, paletteViewportWidth, PALETTE_VIEWPORT_HEIGHT * 2)
-			.fill(0xffffff)
-	}
-
-	{
-		const initialVisibleSize = getVisibleDesignSize()
-		updatePaletteViewportGeometry(initialVisibleSize.width, initialVisibleSize.height)
-	}
+	updatePaletteViewportGeometry(DESIGN_SAFE_WIDTH)
 
 	const drawPaletteOutlines = () => {
 		for (const palette of paletteOrder) {
@@ -1506,13 +1541,18 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			return
 		}
 
-		const target = targetOverride ?? (palette.total > 0
-			? clamp((palette.total - palette.remaining) / palette.total, 0, 1)
-			: 1)
+		const target = targetOverride ??
+			(palette.total > 0
+				? clamp((palette.total - palette.remaining) / palette.total, 0, 1)
+				: 1)
 		const currentTween = paletteProgressTweens.get(palette)
 		if (currentTween) {
-			const tweenTarget = Number((currentTween.vars as { displayProgress?: number }).displayProgress)
-			if (Number.isFinite(tweenTarget) && Math.abs(tweenTarget - target) < 0.0001) {
+			const tweenTarget = Number(
+				(currentTween.vars as { displayProgress?: number }).displayProgress,
+			)
+			if (
+				Number.isFinite(tweenTarget) && Math.abs(tweenTarget - target) < 0.0001
+			) {
 				return
 			}
 			currentTween.kill()
@@ -1541,7 +1581,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	const repaintPaletteSelection = () => {
 		for (const palette of paletteOrder) {
 			const isSelected = selectedColor === palette.color
-			animatePaletteButtonLift(palette.button, isSelected ? -PALETTE_SELECTED_LIFT : 0)
+			animatePaletteButtonLift(
+				palette.button,
+				isSelected ? -PALETTE_SELECTED_LIFT : 0,
+			)
 			// dont chage zIndex, please
 			palette.button.zIndex = isSelected ? 0 : 10
 			animatePaletteBaseDisc(palette.baseDisc, isSelected)
@@ -1568,7 +1611,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			paletteTrackMaxX = 0
 		}
 		paletteTrack.x = clamp(paletteTrack.x, paletteTrackMinX, paletteTrackMaxX)
-		paletteViewport.cursor = paletteTrackMinX < paletteTrackMaxX ? 'grab' : 'default'
+		paletteViewport.cursor = paletteTrackMinX < paletteTrackMaxX
+			? 'grab'
+			: 'default'
 	}
 
 	const ensureSelectedPaletteVisible = () => {
@@ -1576,12 +1621,15 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			return
 		}
 
-		const selectedIndex = paletteOrder.findIndex((entry) => entry.color === selectedColor)
+		const selectedIndex = paletteOrder.findIndex((entry) =>
+			entry.color === selectedColor
+		)
 		if (selectedIndex < 0) {
 			return
 		}
 
-		const selectedCenterX = firstPaletteItemCenterX + selectedIndex * PALETTE_ITEM_SPACING
+		const selectedCenterX = firstPaletteItemCenterX +
+			selectedIndex * PALETTE_ITEM_SPACING
 		const leftEdge = paletteTrack.x + selectedCenterX - PALETTE_ITEM_RADIUS
 		const rightEdge = paletteTrack.x + selectedCenterX + PALETTE_ITEM_RADIUS
 		const safeMargin = 8
@@ -1657,7 +1705,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				}
 				setZoneNumberVisibility(zoneNumber, isEditorAutoZone)
 				if (paintTarget) {
-					paintTarget.visible = !isStaticAutoPainted || isAutoBlackColor(sourceColor)
+					paintTarget.visible = !isStaticAutoPainted ||
+						isAutoBlackColor(sourceColor)
 				}
 				continue
 			}
@@ -1675,7 +1724,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				continue
 			}
 
-			const isSelectable = isMergedZoneSelectableForColor(entry.index, selectedColor)
+			const isSelectable = isMergedZoneSelectableForColor(
+				entry.index,
+				selectedColor,
+			)
 
 			if (paintTarget) {
 				paintTarget.visible = false
@@ -1683,7 +1735,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			if (hintMaskTarget) {
 				hintMaskTarget.visible = isSelectable
 			}
-			setZoneNumberVisibility(zoneNumber, shouldShowZoneNumberForIndex(entry.index))
+			setZoneNumberVisibility(
+				zoneNumber,
+				shouldShowZoneNumberForIndex(entry.index),
+			)
 			entry.graphics.visible = true
 			entry.graphics.alpha = isSelectable ? HINT_ZONE_ALPHA : DEFAULT_ZONE_ALPHA
 			entry.graphics.cursor = isSelectable ? 'pointer' : 'default'
@@ -1734,7 +1789,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 		if (pendingZoneMergeIndex === null) {
 			pendingZoneMergeIndex = index
-			console.log(`[SvgPreview] Merge anchor set to zone ${index}. Alt+Click another zone to merge.`)
+			console.log(
+				`[SvgPreview] Merge anchor set to zone ${index}. Alt+Click another zone to merge.`,
+			)
 			return
 		}
 
@@ -1746,9 +1803,12 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 		const merged = mergeZoneIndexes(pendingZoneMergeIndex, index)
 		if (merged) {
-			const firstColor = rendered.entries[pendingZoneMergeIndex]?.shape.style.fill
+			const firstColor = rendered.entries[pendingZoneMergeIndex]?.shape.style
+				.fill
 			const relation = firstColor !== sourceColor ? 'cross-color' : 'same-color'
-			console.log(`[SvgPreview] Merged zones ${pendingZoneMergeIndex} and ${index} (${relation})`)
+			console.log(
+				`[SvgPreview] Merged zones ${pendingZoneMergeIndex} and ${index} (${relation})`,
+			)
 			refreshPaletteLinkedColors()
 			for (const palette of paletteOrder) {
 				redrawPaletteSwatch(palette)
@@ -1778,7 +1838,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			if (sourceColor !== color) {
 				continue
 			}
-			if (autoPaintedIndices.has(entry.index) || paintState.get(entry.index) || paintInProgress.has(entry.index)) {
+			if (
+				autoPaintedIndices.has(entry.index) || paintState.get(entry.index) ||
+				paintInProgress.has(entry.index)
+			) {
 				continue
 			}
 
@@ -1823,7 +1886,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	}
 
 	const findHintTarget = () => {
-		if (selectedColor !== undefined && (paletteMap.get(selectedColor)?.remaining ?? 0) > 0) {
+		if (
+			selectedColor !== undefined &&
+			(paletteMap.get(selectedColor)?.remaining ?? 0) > 0
+		) {
 			const currentColorTarget = findHintTargetForColor(selectedColor)
 			if (currentColorTarget) {
 				return currentColorTarget
@@ -1845,7 +1911,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 
 	paletteOrder.forEach((palette, index) => {
 		const itemContainer = palette.button
-		itemContainer.position.set(firstPaletteItemCenterX + index * PALETTE_ITEM_SPACING, 0)
+		itemContainer.position.set(
+			firstPaletteItemCenterX + index * PALETTE_ITEM_SPACING,
+			0,
+		)
 		itemContainer.y = 0
 		itemContainer.sortableChildren = true
 		itemContainer.eventMode = 'static'
@@ -1904,7 +1973,12 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		palette.numberText.position.set(0, 0)
 		palette.numberText.zIndex = 2
 
-		itemContainer.addChild(palette.baseDisc, swatch, palette.outline, palette.numberText)
+		itemContainer.addChild(
+			palette.baseDisc,
+			swatch,
+			palette.outline,
+			palette.numberText,
+		)
 		paletteTrack.addChild(itemContainer)
 	})
 
@@ -1913,7 +1987,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			return
 		}
 		isPaletteDragging = false
-		paletteViewport.cursor = paletteTrackMinX < paletteTrackMaxX ? 'grab' : 'default'
+		paletteViewport.cursor = paletteTrackMinX < paletteTrackMaxX
+			? 'grab'
+			: 'default'
 	}
 
 	paletteViewport.onpointerdown = (event) => {
@@ -1949,7 +2025,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		if (paletteTrackMinX >= paletteTrackMaxX) {
 			return
 		}
-		const rawDelta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+		const rawDelta = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+			? event.deltaX
+			: event.deltaY
 		if (!Number.isFinite(rawDelta) || rawDelta === 0) {
 			return
 		}
@@ -1995,10 +2073,16 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		visibleHeight: number,
 	) => {
 		const isLandscape = visibleWidth > visibleHeight
-		const artTopPadding = isLandscape ? ART_TOP_PADDING_LANDSCAPE : ART_TOP_PADDING_PORTRAIT
-		const boardMaxViewportSize = Math.max(280, visibleWidth - ART_SIDE_PADDING * 2)
+		const artTopPadding = isLandscape
+			? ART_TOP_PADDING_LANDSCAPE
+			: ART_TOP_PADDING_PORTRAIT
+		const boardMaxViewportSize = Math.max(
+			280,
+			visibleWidth - ART_SIDE_PADDING * 2,
+		)
 		const scaledPaletteHeight = PALETTE_VIEWPORT_HEIGHT * paletteUiScale
-		const paletteTopY = visibleHeight * 0.5 - PALETTE_BOTTOM_MARGIN - scaledPaletteHeight
+		const paletteTopY = visibleHeight * 0.5 - PALETTE_BOTTOM_MARGIN -
+			scaledPaletteHeight
 		const artTopY = -visibleHeight * 0.5 + artTopPadding
 		const artBottomLimitY = paletteTopY - ART_TO_PALETTE_GAP
 		const availableArtHeight = Math.max(280, artBottomLimitY - artTopY)
@@ -2052,12 +2136,34 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			alpha: 0.01,
 		})
 
-	const zoomOutButtonIcon = new PixiSprite(Texture.from(AssetKeys.ZOOM_OUT_ICON))
+	const zoomOutButtonIcon = new PixiSprite(
+		Texture.from(AssetKeys.ZOOM_OUT_ICON),
+	)
 	zoomOutButtonIcon.anchor.set(0.5, 0.5)
 	zoomOutButtonIcon.width = ZOOM_OUT_BUTTON_SIZE
 	zoomOutButtonIcon.height = ZOOM_OUT_BUTTON_SIZE
 
 	zoomOutButton.addChild(zoomOutButtonBg, zoomOutButtonIcon)
+
+	const hudLogo = new Container()
+	hudLogo.label = 'Logo'
+	hudLogo.eventMode = 'static'
+	hudLogo.cursor = 'pointer'
+
+	const hudLogoSprite = new PixiSprite(Texture.from(AssetKeys.LOGO))
+	hudLogoSprite.anchor.set(0.5, 0.5)
+	hudLogo.addChild(hudLogoSprite)
+
+	const hudPlayNowButton = new Container()
+	hudPlayNowButton.label = 'PlayNowButton'
+	hudPlayNowButton.eventMode = 'static'
+	hudPlayNowButton.cursor = 'pointer'
+
+	const hudPlayNowSprite = new PixiSprite(
+		Texture.from(AssetKeys.PLAY_NOW_BOTTON),
+	)
+	hudPlayNowSprite.anchor.set(0.5, 0.5)
+	hudPlayNowButton.addChild(hudPlayNowSprite)
 
 	const hintButton = new Container()
 	hintButton.label = 'HintButton'
@@ -2106,32 +2212,55 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	}
 	redrawHintCountBadge()
 
-	hintButton.addChild(hintButtonHit, hintButtonIcon, hintCountBadge, hintCountText)
+	hintButton.addChild(
+		hintButtonHit,
+		hintButtonIcon,
+		hintCountBadge,
+		hintCountText,
+	)
 
 	const hudOverlayController = createHudOverlay({
 		width: DESIGN_SAFE_WIDTH,
 		height: DESIGN_SAFE_HEIGHT,
-		paletteHeight: PALETTE_VIEWPORT_HEIGHT,
-		getPaletteScale: () => paletteUiScale,
-		paletteBottomMargin: PALETTE_BOTTOM_MARGIN,
-		sceneSidePadding: SCENE_SIDE_PADDING,
-		topContentPadding: TOP_CONTENT_PADDING,
-		hintButtonSize: HINT_BUTTON_SIZE,
-		hintButtonMargin: HINT_BUTTON_MARGIN,
-		zoomOutButtonSize: ZOOM_OUT_BUTTON_SIZE,
-		zoomOutButtonMargin: ZOOM_OUT_BUTTON_MARGIN,
+		config: {
+			...HUD_LAYOUT,
+			paletteMinWidth: DESIGN_SAFE_WIDTH,
+		},
 		paletteContainer,
+		paletteViewport,
+		paletteBackground,
+		paletteMask,
 		hintButton,
 		zoomOutButton,
+		logoContainer: hudLogo,
+		logoSprite: hudLogoSprite,
+		playNowButton: hudPlayNowButton,
+		playNowSprite: hudPlayNowSprite,
 	})
-	hudOverlayController.resize(gameModel.width, gameModel.height)
+	{
+		const initialHudLayout = hudOverlayController.resize(
+			gameModel.width,
+			gameModel.height,
+		)
+		paletteUiScale = initialHudLayout.paletteScale
+		updatePaletteViewportGeometry(initialHudLayout.paletteViewportWidth)
+		updatePaletteScrollBounds()
+		ensureSelectedPaletteVisible()
+		updateArtViewportLayout(
+			initialHudLayout.visibleWidth,
+			initialHudLayout.visibleHeight,
+		)
+	}
 
 	const startScreenLayerController = createStartScreenLayer({
 		dimAlpha: INTRO_OVERLAY_DIM_ALPHA,
 		showMs: INTRO_OVERLAY_SHOW_MS,
 		fadeDuration: INTRO_OVERLAY_FADE_DURATION,
 	})
-	const layoutStartScreenLayer = (visibleWidth: number, visibleHeight: number) => {
+	const layoutStartScreenLayer = (
+		visibleWidth: number,
+		visibleHeight: number,
+	) => {
 		startScreenLayerController.resize({
 			visibleWidth,
 			visibleHeight,
@@ -2141,8 +2270,11 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		})
 	}
 	{
-		const initialVisibleSize = getVisibleDesignSize()
-		layoutStartScreenLayer(initialVisibleSize.width, initialVisibleSize.height)
+		const initialHudLayout = hudOverlayController.getLayout()
+		layoutStartScreenLayer(
+			initialHudLayout.visibleWidth,
+			initialHudLayout.visibleHeight,
+		)
 	}
 
 	const packshotOverlayController = createPackshotOverlay({
@@ -2189,7 +2321,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	}
 
 	const updateZoomOutButtonState = () => {
-		const enabled = artZoom > ART_MIN_ZOOM + 0.001 || Math.abs(artPanX) > 0.5 || Math.abs(artPanY) > 0.5
+		const enabled = artZoom > ART_MIN_ZOOM + 0.001 || Math.abs(artPanX) > 0.5 ||
+			Math.abs(artPanY) > 0.5
 		zoomOutButton.alpha = enabled ? 1 : 0.48
 		zoomOutButton.cursor = enabled ? 'pointer' : 'default'
 	}
@@ -2206,7 +2339,11 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		point: { x: number; y: number },
 		targetZoom = HINT_FOCUS_ZOOM,
 	) => {
-		const clampedZoom = clamp(Math.max(artZoom, targetZoom), ART_MIN_ZOOM, ART_MAX_ZOOM)
+		const clampedZoom = clamp(
+			Math.max(artZoom, targetZoom),
+			ART_MIN_ZOOM,
+			ART_MAX_ZOOM,
+		)
 		const targetScale = artBaseScale * clampedZoom
 		const targetPanX = -(point.x - board.pivot.x) * targetScale
 		const targetPanY = -(point.y - board.pivot.y) * targetScale
@@ -2259,7 +2396,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	}
 
 	const animateZoomOutToBase = () => {
-		const shouldReset = artZoom > ART_MIN_ZOOM + 0.001 || Math.abs(artPanX) > 0.5 || Math.abs(artPanY) > 0.5
+		const shouldReset = artZoom > ART_MIN_ZOOM + 0.001 ||
+			Math.abs(artPanX) > 0.5 || Math.abs(artPanY) > 0.5
 		if (!shouldReset) {
 			return
 		}
@@ -2305,6 +2443,20 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	hintButton.onpointertap = (event: any) => {
 		event.stopPropagation?.()
 		useHint()
+	}
+	hudLogo.onpointerdown = (event: any) => {
+		event.stopPropagation?.()
+	}
+	hudLogo.onpointertap = (event: any) => {
+		event.stopPropagation?.()
+		eventBus.emit(EngineEvents.OPEN_STORE_URL)
+	}
+	hudPlayNowButton.onpointerdown = (event: any) => {
+		event.stopPropagation?.()
+	}
+	hudPlayNowButton.onpointertap = (event: any) => {
+		event.stopPropagation?.()
+		eventBus.emit(EngineEvents.OPEN_STORE_URL)
 	}
 
 	const applyArtTransform = () => {
@@ -2475,7 +2627,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 		const deltaY = local.y - panStartPoint.y
 		artPanX = panStartOffset.x + deltaX
 		artPanY = panStartOffset.y + deltaY
-		if (Math.abs(deltaX) > ART_PAN_GESTURE_THRESHOLD || Math.abs(deltaY) > ART_PAN_GESTURE_THRESHOLD) {
+		if (
+			Math.abs(deltaX) > ART_PAN_GESTURE_THRESHOLD ||
+			Math.abs(deltaY) > ART_PAN_GESTURE_THRESHOLD
+		) {
 			lastGestureMoveAt = performance.now()
 		}
 		applyArtTransform()
@@ -2590,11 +2745,15 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				return
 			}
 			event.stopPropagation?.()
-			const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX
+			const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX)
+				? event.deltaY
+				: event.deltaX
 			if (!Number.isFinite(delta) || delta === 0) {
 				return
 			}
-			const factor = delta < 0 ? ZONE_LABEL_EDITOR_SCALE_STEP : 1 / ZONE_LABEL_EDITOR_SCALE_STEP
+			const factor = delta < 0
+				? ZONE_LABEL_EDITOR_SCALE_STEP
+				: 1 / ZONE_LABEL_EDITOR_SCALE_STEP
 			const currentLogicalScale = clamp(
 				toLogicalZoneLabelScale(zoneNumber.scale.x),
 				ZONE_LABEL_EDITOR_SCALE_MIN,
@@ -2747,7 +2906,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				estimated.halfHeight,
 			)
 		}
-		const centerInLabels = mapLocalPointToParentSpace(entry.graphics, placement.point)
+		const centerInLabels = mapLocalPointToParentSpace(
+			entry.graphics,
+			placement.point,
+		)
 		const zoneNumber = new Text({
 			text: labelText,
 			style: {
@@ -2766,7 +2928,11 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			zoneNumber.position.set(override.x, override.y)
 			zoneNumber.scale.set(
 				toRenderedZoneLabelScale(
-					clamp(override.scale, ZONE_LABEL_EDITOR_SCALE_MIN, ZONE_LABEL_EDITOR_SCALE_MAX),
+					clamp(
+						override.scale,
+						ZONE_LABEL_EDITOR_SCALE_MIN,
+						ZONE_LABEL_EDITOR_SCALE_MAX,
+					),
 				),
 			)
 		} else {
@@ -2784,7 +2950,8 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 	for (const entry of rendered.entries) {
 		const sourceColor = entry.shape.style.fill
 		if (sourceColor !== null && sourceColor !== undefined) {
-			entry.graphics.visible = autoPaintedIndices.has(entry.index) && isAutoBlackColor(sourceColor)
+			entry.graphics.visible = autoPaintedIndices.has(entry.index) &&
+				isAutoBlackColor(sourceColor)
 		}
 		entry.graphics.eventMode = 'none'
 	}
@@ -2828,7 +2995,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				const clearOverride = Boolean(event.ctrlKey || event.metaKey)
 				if (clearOverride) {
 					setZoneAutoBlackOverride(entry.index, 0)
-					console.log(`[SvgPreview] Cleared auto-black override for zone ${entry.index}`)
+					console.log(
+						`[SvgPreview] Cleared auto-black override for zone ${entry.index}`,
+					)
 					globalThis.location.reload()
 					return
 				}
@@ -2846,7 +3015,11 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			}
 
 			if (zoneLabelEditorEnabled && event.altKey) {
-				handleZoneMergeTap(entry.index, sourceColor, Boolean(event.ctrlKey || event.metaKey))
+				handleZoneMergeTap(
+					entry.index,
+					sourceColor,
+					Boolean(event.ctrlKey || event.metaKey),
+				)
 				return
 			}
 			if (isStaticAutoPainted) {
@@ -2863,9 +3036,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				return
 			}
 
-			const mergedZoneIndexes = getZoneMergedIndexes(entry.index).filter((index) =>
-				!paintState.get(index) && !paintInProgress.has(index)
-			)
+			const mergedZoneIndexes = getZoneMergedIndexes(entry.index).filter((
+				index,
+			) => !paintState.get(index) && !paintInProgress.has(index))
 			if (mergedZoneIndexes.length <= 0) {
 				return
 			}
@@ -2889,16 +3062,26 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				if (zoneColor === null || zoneColor === undefined) {
 					continue
 				}
-				pendingPaintByColor.set(zoneColor, (pendingPaintByColor.get(zoneColor) ?? 0) + 1)
+				pendingPaintByColor.set(
+					zoneColor,
+					(pendingPaintByColor.get(zoneColor) ?? 0) + 1,
+				)
 			}
 			for (const [zoneColor, pendingCount] of pendingPaintByColor.entries()) {
 				const paletteForTap = paletteMap.get(zoneColor)
 				if (!paletteForTap) {
 					continue
 				}
-				const nextRemaining = Math.max(0, paletteForTap.remaining - pendingCount)
+				const nextRemaining = Math.max(
+					0,
+					paletteForTap.remaining - pendingCount,
+				)
 				const nextProgress = paletteForTap.total > 0
-					? clamp((paletteForTap.total - nextRemaining) / paletteForTap.total, 0, 1)
+					? clamp(
+						(paletteForTap.total - nextRemaining) / paletteForTap.total,
+						0,
+						1,
+					)
 					: 1
 				animatePaletteProgress(paletteForTap, true, nextProgress)
 			}
@@ -2931,7 +3114,10 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 					paintState.set(zoneIndex, true)
 					const zoneColor = rendered.entries[zoneIndex]?.shape.style.fill
 					if (zoneColor !== null && zoneColor !== undefined) {
-						newlyPaintedByColor.set(zoneColor, (newlyPaintedByColor.get(zoneColor) ?? 0) + 1)
+						newlyPaintedByColor.set(
+							zoneColor,
+							(newlyPaintedByColor.get(zoneColor) ?? 0) + 1,
+						)
 					}
 
 					const overlayZone = overlayRendered.entries[zoneIndex]?.graphics
@@ -2945,7 +3131,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 					}
 				}
 
-				for (const [zoneColor, newlyPaintedCount] of newlyPaintedByColor.entries()) {
+				for (
+					const [zoneColor, newlyPaintedCount] of newlyPaintedByColor.entries()
+				) {
 					const palette = paletteMap.get(zoneColor)
 					if (!palette || newlyPaintedCount <= 0) {
 						continue
@@ -2962,7 +3150,9 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 				const selectedPaletteAfterPaint = selectedColor !== undefined
 					? paletteMap.get(selectedColor)
 					: undefined
-				if (selectedPaletteAfterPaint && selectedPaletteAfterPaint.remaining <= 0) {
+				if (
+					selectedPaletteAfterPaint && selectedPaletteAfterPaint.remaining <= 0
+				) {
 					selectNextAvailableColor()
 				} else {
 					updateSelectableZonesHighlight()
@@ -3004,11 +3194,14 @@ export function SvgPreview({ x, y }: SvgPreviewProps) {
 			return
 		}
 
-		const visibleSize = getVisibleDesignSize()
-		updatePaletteViewportGeometry(visibleSize.width, visibleSize.height)
-		updateArtViewportLayout(visibleSize.width, visibleSize.height)
-		layoutStartScreenLayer(visibleSize.width, visibleSize.height)
-		hudOverlayController.resize(gameModel.width, gameModel.height)
+		const hudLayout = hudOverlayController.resize(
+			gameModel.width,
+			gameModel.height,
+		)
+		paletteUiScale = hudLayout.paletteScale
+		updatePaletteViewportGeometry(hudLayout.paletteViewportWidth)
+		updateArtViewportLayout(hudLayout.visibleWidth, hudLayout.visibleHeight)
+		layoutStartScreenLayer(hudLayout.visibleWidth, hudLayout.visibleHeight)
 		packshotOverlayController.resize(gameModel.width, gameModel.height)
 		stopPaletteDrag()
 		updatePaletteScrollBounds()

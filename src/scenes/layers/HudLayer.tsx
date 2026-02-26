@@ -10,11 +10,11 @@ export function HudLayer() {
 			label='HudLayer'
 			style={Styles.HUD.LAYER}
 		>
-			<Sprite
+			{/* <Sprite
 				label='Logo'
 				asset={AssetKeys.LOGO}
 				style={Styles.HUD.LOGO}
-			/>
+			/> */}
 		</UiLayer>
 	)
 

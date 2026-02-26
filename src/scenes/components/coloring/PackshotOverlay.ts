@@ -2,7 +2,6 @@ import { AssetKeys } from '@/assets/AssetKeys'
 import { Container } from '@/engine/jsx'
 import gsap from 'gsap'
 import { Graphics, Rectangle, Sprite as PixiSprite, Texture } from 'pixi.js'
-import { c } from 'vite/dist/node/moduleRunnerTransport.d-DJ_mE5sf'
 
 const PACKSHOT_BG_COLOR = 0xe7e4e4
 const PACKSHOT_FADE_IN_DURATION = 0.28
@@ -86,16 +85,22 @@ export function createPackshotOverlay(
 
 	cards.addChild(cardBackLeft, cardBackRight, cardFront)
 
-	const caption = new PixiSprite(Texture.from(AssetKeys.OVER_1000_PICTURES_TEXT))
+	const caption = new PixiSprite(
+		Texture.from(AssetKeys.OVER_1000_PICTURES_TEXT),
+	)
 	caption.anchor.set(0.5, 0.5)
+
+	const ctaRoot = new Container()
+	ctaRoot.eventMode = 'static'
+	ctaRoot.cursor = 'pointer'
 
 	const cta = new PixiSprite(Texture.from(AssetKeys.PLAY_NOW_BOTTON))
 	cta.anchor.set(0.5, 0.5)
-	cta.eventMode = 'static'
-	cta.cursor = 'pointer'
+	ctaRoot.addChild(cta)
 
 	let overlayTween: gsap.core.Tween | null = null
 	let cardsFanTimeline: gsap.core.Timeline | null = null
+	let ctaPulseTween: gsap.core.Tween | null = null
 	let cardsAreFanned = false
 	const backLeftFanPose: CardPose = { x: 0, y: 0, rotation: 0, scale: 1 }
 	const backRightFanPose: CardPose = { x: 0, y: 0, rotation: 0, scale: 1 }
@@ -176,16 +181,42 @@ export function createPackshotOverlay(
 			)
 	}
 
-	const computeVisibleSize = (nextViewportWidth: number, nextViewportHeight: number) => {
-		const safeViewportWidth = Number.isFinite(nextViewportWidth) && nextViewportWidth > 0
-			? nextViewportWidth
-			: designWidth
-		const safeViewportHeight = Number.isFinite(nextViewportHeight) && nextViewportHeight > 0
-			? nextViewportHeight
-			: designHeight
+	const stopCtaPulse = () => {
+		ctaPulseTween?.kill()
+		ctaPulseTween = null
+	}
+
+	const startCtaPulse = () => {
+		stopCtaPulse()
+		ctaRoot.scale.set(1, 1)
+		ctaPulseTween = gsap.to(ctaRoot.scale, {
+			x: 1.1,
+			y: 1.1,
+			duration: 0.3,
+			ease: 'sine.inOut',
+			yoyo: true,
+			repeat: -1,
+		})
+	}
+
+	const computeVisibleSize = (
+		nextViewportWidth: number,
+		nextViewportHeight: number,
+	) => {
+		const safeViewportWidth =
+			Number.isFinite(nextViewportWidth) && nextViewportWidth > 0
+				? nextViewportWidth
+				: designWidth
+		const safeViewportHeight =
+			Number.isFinite(nextViewportHeight) && nextViewportHeight > 0
+				? nextViewportHeight
+				: designHeight
 		const fitScale = Math.max(
 			0.0001,
-			Math.min(safeViewportWidth / designWidth, safeViewportHeight / designHeight),
+			Math.min(
+				safeViewportWidth / designWidth,
+				safeViewportHeight / designHeight,
+			),
 		)
 
 		return {
@@ -210,7 +241,12 @@ export function createPackshotOverlay(
 		const xAt = (t: number) => -halfWidth + visibleWidth * t
 		const yAt = (t: number) => -halfHeight + visibleHeight * t
 
-		overlay.hitArea = new Rectangle(-halfWidth, -halfHeight, visibleWidth, visibleHeight)
+		overlay.hitArea = new Rectangle(
+			-halfWidth,
+			-halfHeight,
+			visibleWidth,
+			visibleHeight,
+		)
 		background.clear()
 		background
 			.rect(-halfWidth, -halfHeight, visibleWidth, visibleHeight)
@@ -224,10 +260,10 @@ export function createPackshotOverlay(
 
 			fitSpriteWidth(logo, clamp(visibleWidth * 0.19, 420, 620), 3.1)
 			logo.position.set(xAt(0.18), yAt(0.5))
-			logo.scale.set(1.5, 1.5);
+			logo.scale.set(1.5, 1.5)
 
 			cards.position.set(xAt(0.52), yAt(0.8))
-			cards.scale.set(1.5, 1.5);
+			cards.scale.set(1.5, 1.5)
 
 			fitSpriteWidth(cardBackLeft, frontWidth * 0.82, 0.88)
 			backLeftFanPose.x = 0
@@ -259,13 +295,17 @@ export function createPackshotOverlay(
 
 			fitSpriteWidth(caption, clamp(visibleWidth * 0.4, 820, 1280), 4.6)
 			caption.position.set(xAt(0.5), yAt(0.89))
-			caption.scale.set(1.5, 1.5);
+			caption.scale.set(1.5, 1.5)
 
 			fitSpriteWidth(cta, clamp(visibleWidth * 0.25, 620, 920), 2.65)
-			cta.position.set(xAt(0.83), yAt(0.5))
-			ctaTimeline()?.kill()
-			cta.scale.set(1, 1);
-			ctaTimeline()?.play();
+			cta.position.set(0, 0)
+			ctaRoot.position.set(xAt(0.83), yAt(0.5))
+			if (overlay.visible) {
+				startCtaPulse()
+			} else {
+				stopCtaPulse()
+				ctaRoot.scale.set(1, 1)
+			}
 
 			cardsFanTimeline?.kill()
 			cardsFanTimeline = null
@@ -283,7 +323,7 @@ export function createPackshotOverlay(
 		logo.position.set(xAt(0.5), yAt(0.14))
 
 		cards.position.set(xAt(0.5), yAt(0.7))
-		cards.scale.set(1, 1);
+		cards.scale.set(1, 1)
 
 		fitSpriteWidth(cardBackLeft, frontWidth * 0.82, 0.88)
 		backLeftFanPose.x = 0
@@ -314,14 +354,18 @@ export function createPackshotOverlay(
 		frontStackPose.scale = 1
 
 		fitSpriteWidth(caption, clamp(visibleWidth * 0.82, 700, 900), 4.6)
-		caption.position.set(xAt(0.5), yAt(0.76));
-		caption.scale.set(1, 1);
+		caption.position.set(xAt(0.5), yAt(0.76))
+		caption.scale.set(1, 1)
 
 		fitSpriteWidth(cta, clamp(visibleWidth * 0.7, 560, 760), 2.65)
-		cta.position.set(xAt(0.5), yAt(0.9))
-		ctaTimeline()?.kill()
-		cta.scale.set(1, 1);
-		ctaTimeline()?.play();
+		cta.position.set(0, 0)
+		ctaRoot.position.set(xAt(0.5), yAt(0.9))
+		if (overlay.visible) {
+			startCtaPulse()
+		} else {
+			stopCtaPulse()
+			ctaRoot.scale.set(1, 1)
+		}
 
 		cardsFanTimeline?.kill()
 		cardsFanTimeline = null
@@ -329,19 +373,6 @@ export function createPackshotOverlay(
 			cardsAreFanned = true
 		}
 		applyFanPoses()
-	}
-
-	const ctaTimeline = () => {
-		const tl = gsap.timeline()
-		tl.to(cta.scale, {
-			x: cta.scale.x * 1.1,
-			y: cta.scale.y * 1.1,
-			duration: 0.3,
-			ease: 'sine.inOut',
-			yoyo: true,
-			repeat: -1,
-		})
-		return tl
 	}
 
 	const show = () => {
@@ -354,7 +385,7 @@ export function createPackshotOverlay(
 		overlay.visible = true
 		overlay.alpha = 0
 		playCardsFanAnimation()
- 		ctaTimeline().play();
+		startCtaPulse()
 		overlayTween = gsap.to(overlay, {
 			alpha: 1,
 			duration: PACKSHOT_FADE_IN_DURATION,
@@ -371,6 +402,7 @@ export function createPackshotOverlay(
 		overlayTween = null
 		cardsFanTimeline?.kill()
 		cardsFanTimeline = null
+		stopCtaPulse()
 	}
 
 	overlay.onpointerdown = (event: any) => {
@@ -379,12 +411,12 @@ export function createPackshotOverlay(
 	overlay.onpointertap = (event: any) => {
 		event.stopPropagation?.()
 	}
-	cta.onpointertap = (event: any) => {
+	ctaRoot.onpointertap = (event: any) => {
 		event.stopPropagation?.()
 		onCtaClick?.()
 	}
 
-	overlay.addChild(background, logo, cards, caption, cta)
+	overlay.addChild(background, logo, cards, caption, ctaRoot)
 	resize(viewportWidth, viewportHeight)
 
 	return {
