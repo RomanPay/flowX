@@ -1,5 +1,7 @@
-import SampleColoringSvg from '@/assets/sources/svg/sample_coloring.svg?raw'
+﻿import SampleColoringSvg from '@/assets/sources/svg/sample_coloring.svg?raw'
 import PeacockSvg from '@/assets/sources/svg/peacock.svg?raw'
+import DressSvg from '@/assets/sources/svg/dress.svg?raw';
+import RoseSvg from '@/assets/sources/svg/rose.svg?raw';
 import { EngineEvents, EventEmitter, GameModel, inject } from '@/engine'
 import { Container, jsx } from '@/engine/jsx'
 import { parseSvgGraphics, renderParsedSvgGraphics } from '@/components/svg'
@@ -21,8 +23,18 @@ interface SvgPreviewProps {
 	y: number
 }
 
+type SvgArtVariant = 'sample' | 'peacock' | 'rose' | 'dress'
+
+// Change this value to switch artwork without URL params.
+const ACTIVE_SVG_VARIANT: SvgArtVariant = 'rose'
+const SVG_SOURCES_BY_VARIANT: Record<SvgArtVariant, string> = {
+	sample: SampleColoringSvg,
+	peacock: PeacockSvg,
+	rose: RoseSvg,
+	dress: DressSvg,
+}
+
 const urlSearchParams = new URLSearchParams(globalThis.location.search)
-const svgVariant = urlSearchParams.get('svg')
 const zoneLabelEditorEnabled = urlSearchParams.get('labelsEdit') === '1' ||
 	urlSearchParams.get('zoneLabelsEdit') === '1'
 type CompletionMode = 'full' | 'taps' | 'zones'
@@ -37,7 +49,7 @@ const completionMode: CompletionMode = completionModeParam === 'full'
 	? 'zones'
 	: 'taps'
 const completionTapsTarget = Math.max(
-	1,
+	10,
 	Number.parseInt(
 		urlSearchParams.get('completeTaps') ??
 			urlSearchParams.get('completionTaps') ?? '1',
@@ -52,8 +64,8 @@ const completionZonesTarget = Math.max(
 		10,
 	) || 1,
 )
-const zoneLabelLayoutId = svgVariant === 'sample' ? 'sample' : 'peacock'
-const activeSvgSource = svgVariant === 'sample' ? SampleColoringSvg : PeacockSvg
+const zoneLabelLayoutId = ACTIVE_SVG_VARIANT
+const activeSvgSource = SVG_SOURCES_BY_VARIANT[ACTIVE_SVG_VARIANT]
 const parsedSvg = parseSvgGraphics(activeSvgSource)
 
 interface PaletteEntry {

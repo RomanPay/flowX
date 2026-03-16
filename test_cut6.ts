@@ -1,0 +1,10 @@
+import { Graphics } from 'pixi.js'; 
+const g = new Graphics(); 
+g.rect(0,0,100,100); 
+g.circle(10,10,5); 
+g.cut(); 
+g.circle(50,50,5); 
+g.cut(); 
+g.fill(0xff0000); 
+const ctx = g.context;
+console.log(ctx.instructions ? ctx.instructions.length : 'no instructions');

@@ -5,12 +5,12 @@ export const CODE = 'P044'
 export const NAME = 'Sold_Out_Shutters'
 
 export const PLATFORMS = [
-	'applovin',
-	'unity',
+	// 'applovin',
+	// 'unity',
 	// 'ironsource_mraid',
-	// 'moloco',
-	'mintegral',
-	'facebook',	
+	'moloco',
+	// 'mintegral',
+	// 'facebook',	
 ]
 
 export const FLAVORS = {

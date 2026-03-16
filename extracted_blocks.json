@@ -1,0 +1,194 @@
+[
+  {
+    "name": "findBlueTutorialColor",
+    "code": "const findBlueTutorialColor = (): number | undefined => {\n\t\tlet best: { color: number; score: number } | null = null\n\t\tfor (const palette of paletteOrder) {\n\t\t\tif (palette.remaining <= 0) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tconst { hue, saturation, value } = getColorHueAndSaturation(palette.color)\n\t\t\tif (saturation < 0.2 || value < 0.1) {\n\t\t\t\tcontinue\n\t\t\t}\n\n\t\t\tconst hueDistance = getHueDistanceDegrees(hue, 215)\n\t\t\tif (hueDistance > 110) {\n\t\t\t\tcontinue\n\t\t\t}\n\n\t\t\tconst hueScore = 1 - hueDistance / 110\n\t\t\tconst score = hueScore * 4 +\n\t\t\t\tsaturation * 2 +\n\t\t\t\tvalue * 0.5 +\n\t\t\t\tMath.log10(Math.max(1, palette.total))\n\n\t\t\tif (!best || score > best.score) {\n\t\t\t\tbest = {\n\t\t\t\t\tcolor: palette.color,\n\t\t\t\t\tscore,\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\n\t\treturn best?.color\n\t}",
+    "start": 46606,
+    "end": 47341
+  },
+  {
+    "name": "getInitialTutorColor",
+    "code": "const getInitialTutorColor = (): number | undefined => {\n\t\tif (zoneLabelLayoutId === 'peacock') {\n\t\t\treturn findBlueTutorialColor() ??\n\t\t\t\tpaletteOrder.find((entry) => entry.remaining > 0)?.color\n\t\t}\n\n\t\treturn selectedColor ??\n\t\t\tpaletteOrder.find((entry) => entry.remaining > 0)?.color\n\t}",
+    "start": 47344,
+    "end": 47633
+  },
+  {
+    "name": "getInitialTutorZoneTarget",
+    "code": "const getInitialTutorZoneTarget = (color: number): HintTarget | null => {\n\t\tif (zoneLabelLayoutId === 'peacock') {\n\t\t\treturn findHintTargetForColorNearPoint(\n\t\t\t\tcolor,\n\t\t\t\tHAND_TUTOR_PEACOCK_PRIMARY_ZONE_POINT,\n\t\t\t) ?? findHintTargetForColor(color)\n\t\t}\n\n\t\treturn findHintTargetForColor(color)\n\t}",
+    "start": 47636,
+    "end": 47932
+  },
+  {
+    "name": "findHintTarget",
+    "code": "const findHintTarget = () => {\n\t\tif (\n\t\t\tselectedColor !== undefined &&\n\t\t\t(paletteMap.get(selectedColor)?.remaining ?? 0) > 0\n\t\t) {\n\t\t\tconst currentColorTarget = findHintTargetForColor(selectedColor)\n\t\t\tif (currentColorTarget) {\n\t\t\t\treturn currentColorTarget\n\t\t\t}\n\t\t}\n\n\t\tfor (const palette of paletteOrder) {\n\t\t\tif (palette.remaining <= 0) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tconst target = findHintTargetForColor(palette.color)\n\t\t\tif (target) {\n\t\t\t\treturn target\n\t\t\t}\n\t\t}\n\n\t\treturn null\n\t}",
+    "start": 47935,
+    "end": 48413
+  },
+  {
+    "name": "clearHandTutorTimer",
+    "code": "const clearHandTutorTimer = () => {\n\t\tif (handTutorTimer !== null) {\n\t\t\tglobalThis.clearTimeout(handTutorTimer)\n\t\t\thandTutorTimer = null\n\t\t}\n\t}",
+    "start": 60355,
+    "end": 60498
+  },
+  {
+    "name": "clearHandTutorStartTimer",
+    "code": "const clearHandTutorStartTimer = () => {\n\t\tif (handTutorStartTimer !== null) {\n\t\t\tglobalThis.clearTimeout(handTutorStartTimer)\n\t\t\thandTutorStartTimer = null\n\t\t}\n\t}",
+    "start": 60501,
+    "end": 60664
+  },
+  {
+    "name": "resolveHandTutorTargetPoint",
+    "code": "const resolveHandTutorTargetPoint = (): { x: number; y: number } | null => {\n\t\tif (handTutorMode === 'palette' && handTutorTargetColor !== null) {\n\t\t\treturn resolvePalettePointInRoot(handTutorTargetColor)\n\t\t}\n\t\tif (handTutorMode === 'zone' && handTutorTargetPoint) {\n\t\t\treturn boardPointToRootPoint(handTutorTargetPoint)\n\t\t}\n\n\t\treturn null\n\t}",
+    "start": 61228,
+    "end": 61570
+  },
+  {
+    "name": "clearHandTutorVisuals",
+    "code": "const clearHandTutorVisuals = (options?: { keepPendingColor?: boolean }) => {\n\t\thandTutorMode = 'none'\n\t\thandTutorTargetColor = null\n\t\thandTutorTargetPoint = null\n\t\tif (!options?.keepPendingColor) {\n\t\t\thandTutorPendingColor = null\n\t\t}\n\t\thandTutorTimeline?.kill()\n\t\thandTutorTimeline = null\n\t\thandTutorRingTween?.kill()\n\t\thandTutorRingTween = null\n\t\thandTutorZoneRingTween?.kill()\n\t\thandTutorZoneRingTween = null\n\t\thandTutorLayer.visible = false\n\t\thandTutorLayer.alpha = 0\n\t\thandTutorPaletteRing.clear()\n\t\thandTutorZoneRing.clear()\n\t}",
+    "start": 61573,
+    "end": 62106
+  },
+  {
+    "name": "redrawHandTutorVisuals",
+    "code": "const redrawHandTutorVisuals = () => {\n\t\tconst point = resolveHandTutorTargetPoint()\n\t\tif (!point) {\n\t\t\tclearHandTutorVisuals()\n\t\t\treturn\n\t\t}\n\n\t\thandTutorLayer.visible = true\n\t\thandTutorLayer.alpha = 1\n\n\t\thandTutorPaletteRing.clear()\n\t\thandTutorZoneRing.clear()\n\t\thandTutorPaletteRing.scale.set(1, 1)\n\t\thandTutorZoneRing.scale.set(1, 1)\n\n\t\tif (handTutorMode === 'palette' && handTutorTargetColor !== null) {\n\t\t\tconst paletteRingRadius = PALETTE_ITEM_RADIUS * paletteUiScale +\n\t\t\t\tHAND_TUTOR_PALETTE_RING_PADDING\n\t\t\thandTutorPaletteRing.position.set(point.x, point.y)\n\t\t\thandTutorPaletteRing\n\t\t\t\t.circle(0, 0, paletteRingRadius)\n\t\t\t\t.stroke({\n\t\t\t\t\tcolor: 0xffffff,\n\t\t\t\t\twidth: HAND_TUTOR_PALETTE_RING_STROKE,\n\t\t\t\t\talpha: 0.95,\n\t\t\t\t})\n\t\t\tif (!handTutorRingTween) {\n\t\t\t\thandTutorRingTween = gsap.to(handTutorPaletteRing.scale, {\n\t\t\t\t\tx: 1.08,\n\t\t\t\t\ty: 1.08,\n\t\t\t\t\tduration: 0.42,\n\t\t\t\t\tease: 'sine.inOut',\n\t\t\t\t\tyoyo: true,\n\t\t\t\t\trepeat: -1,\n\t\t\t\t})\n\t\t\t}\n\t\t} else {\n\t\t\thandTutorRingTween?.kill()\n\t\t\thandTutorRingTween = null\n\t\t}\n\n\t\tif (handTutorMode === 'zone' && handTutorTargetPoint) {\n\t\t\thandTutorZoneRing.position.set(point.x, point.y)\n\t\t\thandTutorZoneRing\n\t\t\t\t.circle(0, 0, HAND_TUTOR_ZONE_RING_RADIUS)\n\t\t\t\t.stroke({\n\t\t\t\t\tcolor: HAND_TUTOR_ZONE_RING_COLOR,\n\t\t\t\t\twidth: HAND_TUTOR_ZONE_RING_STROKE,\n\t\t\t\t\talpha: 0.96,\n\t\t\t\t})\n\t\t\tif (!handTutorZoneRingTween) {\n\t\t\t\thandTutorZoneRingTween = gsap.to(handTutorZoneRing.scale, {\n\t\t\t\t\tx: 1.1,\n\t\t\t\t\ty: 1.1,\n\t\t\t\t\tduration: 0.48,\n\t\t\t\t\tease: 'sine.inOut',\n\t\t\t\t\tyoyo: true,\n\t\t\t\t\trepeat: -1,\n\t\t\t\t})\n\t\t\t}\n\t\t} else {\n\t\t\thandTutorZoneRingTween?.kill()\n\t\t\thandTutorZoneRingTween = null\n\t\t}\n\t}",
+    "start": 62109,
+    "end": 63728
+  },
+  {
+    "name": "restartHandTutorAnimation",
+    "code": "const restartHandTutorAnimation = () => {\n\t\tconst point = resolveHandTutorTargetPoint()\n\t\tif (!point) {\n\t\t\tclearHandTutorVisuals()\n\t\t\treturn\n\t\t}\n\n\t\tredrawHandTutorVisuals()\n\t\thandTutorTimeline?.kill()\n\t\thandTutorTimeline = null\n\t\thandTutorSprite.scale.set(HAND_TUTOR_BASE_SCALE, HAND_TUTOR_BASE_SCALE)\n\t\thandTutorSprite.position.set(\n\t\t\tpoint.x + HAND_TUTOR_OFFSET_X,\n\t\t\tpoint.y + HAND_TUTOR_OFFSET_Y,\n\t\t)\n\n\t\thandTutorTimeline = gsap.timeline({\n\t\t\trepeat: -1,\n\t\t\trepeatDelay: HAND_TUTOR_REPEAT_DELAY,\n\t\t\tonRepeat: () => {\n\t\t\t\tconst repeatPoint = resolveHandTutorTargetPoint()\n\t\t\t\tif (!repeatPoint) {\n\t\t\t\t\tclearHandTutorVisuals()\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t\tredrawHandTutorVisuals()\n\t\t\t\thandTutorSprite.position.set(\n\t\t\t\t\trepeatPoint.x + HAND_TUTOR_OFFSET_X,\n\t\t\t\t\trepeatPoint.y + HAND_TUTOR_OFFSET_Y,\n\t\t\t\t)\n\t\t\t},\n\t\t})\n\t\t\t// .to(handTutorSprite, {\n\t\t\t// \tx: point.x,\n\t\t\t// \ty: point.y,\n\t\t\t// \tduration: HAND_TUTOR_MOVE_DURATION,\n\t\t\t// \tease: 'sine.out',\n\t\t\t// })\n\t\t\t.to(\n\t\t\t\thandTutorSprite.scale,\n\t\t\t\t{\n\t\t\t\t\tx: HAND_TUTOR_PRESS_SCALE,\n\t\t\t\t\ty: HAND_TUTOR_PRESS_SCALE,\n\t\t\t\t\tduration: 0.3,\n\t\t\t\t\tease: 'sine.out',\n\t\t\t\t\tyoyo: true,\n\t\t\t\t\trepeat: 1,\n\t\t\t\t},\n\t\t\t\t'<',\n\t\t\t)\n\t}",
+    "start": 63731,
+    "end": 64890
+  },
+  {
+    "name": "showHandTutorPaletteTarget",
+    "code": "const showHandTutorPaletteTarget = (color: number) => {\n\t\thandTutorMode = 'palette'\n\t\thandTutorTargetColor = color\n\t\thandTutorTargetPoint = null\n\t\thandTutorPendingColor = color\n\t\trestartHandTutorAnimation()\n\t}",
+    "start": 64893,
+    "end": 65102
+  },
+  {
+    "name": "showHandTutorZoneTarget",
+    "code": "const showHandTutorZoneTarget = (\n\t\ttarget: HintTarget,\n\t\tautoFocus: boolean,\n\t) => {\n\t\thandTutorMode = 'zone'\n\t\thandTutorTargetColor = target.color\n\t\thandTutorTargetPoint = target.point\n\t\thandTutorPendingColor = null\n\t\tif (autoFocus) {\n\t\t\tanimateFocusToPoint(target.point)\n\t\t}\n\t\trestartHandTutorAnimation()\n\t}",
+    "start": 65105,
+    "end": 65415
+  },
+  {
+    "name": "isHintPointVisibleInViewport",
+    "code": "const isHintPointVisibleInViewport = (point: { x: number; y: number }) => {\n\t\treturn isInsideArtViewport(boardPointToRootPoint(point))\n\t}",
+    "start": 65418,
+    "end": 65555
+  },
+  {
+    "name": "scheduleIdleHandTutor",
+    "code": "const scheduleIdleHandTutor = (delayMs = HAND_TUTOR_IDLE_MS) => {\n\t\tclearHandTutorTimer()\n\t\tif (\n\t\t\tcompletionTriggered ||\n\t\t\tpackshotOverlayController.isVisible() ||\n\t\t\t!startScreenLayerController.isDismissed()\n\t\t) {\n\t\t\treturn\n\t\t}\n\n\t\thandTutorTimer = globalThis.setTimeout(() => {\n\t\t\thandTutorTimer = null\n\t\t\trunIdleHandTutor()\n\t\t}, delayMs)\n\t}",
+    "start": 65558,
+    "end": 65903
+  },
+  {
+    "name": "scheduleHandTutorStart",
+    "code": "const scheduleHandTutorStart = (delayMs = 220) => {\n\t\tclearHandTutorStartTimer()\n\t\tif (\n\t\t\tcompletionTriggered ||\n\t\t\tpackshotOverlayController.isVisible() ||\n\t\t\t!startScreenLayerController.isDismissed()\n\t\t) {\n\t\t\treturn\n\t\t}\n\t\thandTutorStartTimer = globalThis.setTimeout(() => {\n\t\t\thandTutorStartTimer = null\n\t\t\tif (!hasShownInitialHandTutor) {\n\t\t\t\trunInitialHandTutor()\n\t\t\t\treturn\n\t\t\t}\n\t\t\trunIdleHandTutor()\n\t\t}, delayMs)\n\t}",
+    "start": 65906,
+    "end": 66329
+  },
+  {
+    "name": "runInitialHandTutor",
+    "code": "const runInitialHandTutor = () => {\n\t\tif (\n\t\t\thasShownInitialHandTutor ||\n\t\t\tcompletionTriggered ||\n\t\t\tpackshotOverlayController.isVisible() ||\n\t\t\t!startScreenLayerController.isDismissed()\n\t\t) {\n\t\t\treturn\n\t\t}\n\n\t\tconst firstColor = getInitialTutorColor()\n\t\tif (firstColor === undefined) {\n\t\t\treturn\n\t\t}\n\t\thasShownInitialHandTutor = true\n\t\tif (selectedColor === firstColor) {\n\t\t\tconst firstTarget = getInitialTutorZoneTarget(firstColor)\n\t\t\tif (firstTarget) {\n\t\t\t\tshowHandTutorZoneTarget(firstTarget, hintsRemaining > 0)\n\t\t\t}\n\t\t} else {\n\t\t\tshowHandTutorPaletteTarget(firstColor)\n\t\t}\n\t\tscheduleIdleHandTutor(HAND_TUTOR_IDLE_MS)\n\t}",
+    "start": 66466,
+    "end": 67092
+  },
+  {
+    "name": "runIdleHandTutor",
+    "code": "const runIdleHandTutor = () => {\n\t\tif (\n\t\t\tcompletionTriggered ||\n\t\t\tpackshotOverlayController.isVisible() ||\n\t\t\t!startScreenLayerController.isDismissed()\n\t\t) {\n\t\t\treturn\n\t\t}\n\n\t\tconst target = findHintTarget()\n\t\tif (!target) {\n\t\t\treturn\n\t\t}\n\n\t\tif (selectedColor !== target.color) {\n\t\t\tshowHandTutorPaletteTarget(target.color)\n\t\t\treturn\n\t\t}\n\n\t\tif (hintsRemaining > 0) {\n\t\t\tshowHandTutorZoneTarget(target, true)\n\t\t\treturn\n\t\t}\n\n\t\tif (isHintPointVisibleInViewport(target.point)) {\n\t\t\tshowHandTutorZoneTarget(target, false)\n\t\t\treturn\n\t\t}\n\n\t\tconst alternativeColor = paletteOrder.find((entry) =>\n\t\t\tentry.remaining > 0 && entry.color !== selectedColor\n\t\t)?.color\n\t\tshowHandTutorPaletteTarget(alternativeColor ?? target.color)\n\t}",
+    "start": 67095,
+    "end": 67817
+  },
+  {
+    "name": "markUserActivity",
+    "code": "const markUserActivity = () => {\n\t\tclearHandTutorVisuals({ keepPendingColor: true })\n\t\tscheduleIdleHandTutor(HAND_TUTOR_IDLE_MS)\n\t}",
+    "start": 66332,
+    "end": 66463
+  },
+  {
+    "name": "onColorSelectedForTutor",
+    "code": "const onColorSelectedForTutor = (\n\t\tcolor: number,\n\t\tfromUser: boolean,\n\t\tpendingTutorColor: number | null,\n\t) => {\n\t\tif (!fromUser) {\n\t\t\treturn\n\t\t}\n\t\tif (pendingTutorColor !== color) {\n\t\t\thandTutorPendingColor = null\n\t\t\treturn\n\t\t}\n\n\t\tconst target = zoneLabelLayoutId === 'peacock'\n\t\t\t? getInitialTutorZoneTarget(color)\n\t\t\t: findHintTargetForColor(color)\n\t\tif (target) {\n\t\t\tshowHandTutorZoneTarget(target, hintsRemaining > 0)\n\t\t}\n\t}",
+    "start": 67820,
+    "end": 68252
+  },
+  {
+    "name": "onVisibilityChanged",
+    "code": "const onVisibilityChanged = (visible: boolean) => {\n\t\tconst resumed = !wasVisible && visible\n\t\twasVisible = visible\n\t\tif (!visible) {\n\t\t\tclearHandTutorTimer()\n\t\t\tclearHandTutorStartTimer()\n\t\t\tclearHandTutorVisuals()\n\t\t\treturn\n\t\t}\n\n\t\tif (resumed && !completionTriggered) {\n\t\t\tscheduleHandTutorStart(200)\n\t\t}\n\t\tscheduleIdleHandTutor(HAND_TUTOR_IDLE_MS)\n\t}",
+    "start": 68255,
+    "end": 68608
+  },
+  {
+    "name": "useHint",
+    "code": "const useHint = () => {\n\t\tif (hintsRemaining <= 0) {\n\t\t\tupdateHintButtonState()\n\t\t\treturn\n\t\t}\n\n\t\tconst target = findHintTarget()\n\t\tif (!target) {\n\t\t\tupdateHintButtonState()\n\t\t\treturn\n\t\t}\n\n\t\tif (selectedColor !== target.color) {\n\t\t\tselectColor(target.color, { fromTutor: true })\n\t\t}\n\n\t\thintsRemaining = Math.max(0, hintsRemaining - 1)\n\t\tupdateHintButtonState()\n\t\tshowHandTutorZoneTarget(target, true)\n\t}",
+    "start": 68682,
+    "end": 69084
+  },
+  {
+    "name": "hintsRemaining",
+    "code": "let hintsRemaining = HINTS_TOTAL",
+    "start": 11102,
+    "end": 11134
+  },
+  {
+    "name": "hintFocusTween",
+    "code": "let hintFocusTween: gsap.core.Tween | null = null",
+    "start": 11136,
+    "end": 11185
+  },
+  {
+    "name": "handTutorMode",
+    "code": "let handTutorMode: HandTutorMode = 'none'",
+    "start": 11187,
+    "end": 11228
+  },
+  {
+    "name": "handTutorTargetColor",
+    "code": "let handTutorTargetColor: number | null = null",
+    "start": 11230,
+    "end": 11276
+  },
+  {
+    "name": "handTutorTargetPoint",
+    "code": "let handTutorTargetPoint: { x: number; y: number } | null = null",
+    "start": 11278,
+    "end": 11342
+  },
+  {
+    "name": "handTutorPendingColor",
+    "code": "let handTutorPendingColor: number | null = null",
+    "start": 11344,
+    "end": 11391
+  },
+  {
+    "name": "handTutorTimer",
+    "code": "let handTutorTimer: ReturnType<typeof setTimeout> | null = null",
+    "start": 11393,
+    "end": 11456
+  },
+  {
+    "name": "handTutorStartTimer",
+    "code": "let handTutorStartTimer: ReturnType<typeof setTimeout> | null = null",
+    "start": 11458,
+    "end": 11526
+  },
+  {
+    "name": "handTutorTimeline",
+    "code": "let handTutorTimeline: gsap.core.Timeline | null = null",
+    "start": 11528,
+    "end": 11583
+  },
+  {
+    "name": "handTutorRingTween",
+    "code": "let handTutorRingTween: gsap.core.Tween | null = null",
+    "start": 11585,
+    "end": 11638
+  },
+  {
+    "name": "handTutorZoneRingTween",
+    "code": "let handTutorZoneRingTween: gsap.core.Tween | null = null",
+    "start": 11640,
+    "end": 11697
+  }
+]

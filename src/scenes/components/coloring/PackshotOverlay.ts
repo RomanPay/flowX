@@ -5,7 +5,7 @@ import { Graphics, Rectangle, Sprite as PixiSprite, Texture } from 'pixi.js'
 
 const PACKSHOT_BG_COLOR = 0xe7e4e4
 const PACKSHOT_FADE_IN_DURATION = 0.28
-const PACKSHOT_CARDS_FAN_DURATION = 2.52
+const PACKSHOT_CARDS_FAN_DURATION = 1;
 const PACKSHOT_CARDS_FAN_STAGGER = 0.08
 
 export interface PackshotOverlayOptions {
@@ -416,7 +416,7 @@ export function createPackshotOverlay(
 		onCtaClick?.()
 	}
 
-	overlay.addChild(background, logo, cards, caption, ctaRoot)
+	overlay.addChild(background, cards, logo, caption, ctaRoot)
 	resize(viewportWidth, viewportHeight)
 
 	return {

@@ -79,6 +79,13 @@ export interface ParsedSvgPolyShape {
 	matrix: Matrix
 	style: ParsedSvgStyle
 	points: number[]
+	/**
+	 * Hole contours in this polygon's LOCAL coordinate space.
+	 * When present the polygon is rendered with an even-odd fill rule so each
+	 * hole subpath punches a transparent void through the fill (donut shape).
+	 * Populated by {@link resolvePolygonHoles}.
+	 */
+	holes?: number[][]
 }
 
 export type ParsedSvgShape =
@@ -94,6 +101,60 @@ export interface ParsedSvgDocument {
 	height: number
 	viewBox: SvgViewBox
 	shapes: ParsedSvgShape[]
+}
+
+export interface SerializedSvgMatrix {
+	a: number
+	b: number
+	c: number
+	d: number
+	tx: number
+	ty: number
+}
+
+export interface SerializedParsedSvgPathShape
+	extends Omit<ParsedSvgPathShape, 'matrix'> {
+	matrix: SerializedSvgMatrix
+}
+
+export interface SerializedParsedSvgRectShape
+	extends Omit<ParsedSvgRectShape, 'matrix'> {
+	matrix: SerializedSvgMatrix
+}
+
+export interface SerializedParsedSvgCircleShape
+	extends Omit<ParsedSvgCircleShape, 'matrix'> {
+	matrix: SerializedSvgMatrix
+}
+
+export interface SerializedParsedSvgEllipseShape
+	extends Omit<ParsedSvgEllipseShape, 'matrix'> {
+	matrix: SerializedSvgMatrix
+}
+
+export interface SerializedParsedSvgLineShape
+	extends Omit<ParsedSvgLineShape, 'matrix'> {
+	matrix: SerializedSvgMatrix
+}
+
+export interface SerializedParsedSvgPolyShape
+	extends Omit<ParsedSvgPolyShape, 'matrix'> {
+	matrix: SerializedSvgMatrix
+}
+
+export type SerializedParsedSvgShape =
+	| SerializedParsedSvgPathShape
+	| SerializedParsedSvgRectShape
+	| SerializedParsedSvgCircleShape
+	| SerializedParsedSvgEllipseShape
+	| SerializedParsedSvgLineShape
+	| SerializedParsedSvgPolyShape
+
+export interface SerializedParsedSvgDocument {
+	width: number
+	height: number
+	viewBox: SvgViewBox
+	shapes: SerializedParsedSvgShape[]
 }
 
 interface StyleDescriptor {
@@ -147,7 +208,9 @@ function parseColor(value: string | undefined): number | null {
 	}
 
 	const source = value.trim().toLowerCase()
-	if (source === 'none' || source.startsWith('url(') || source === 'transparent') {
+	if (
+		source === 'none' || source.startsWith('url(') || source === 'transparent'
+	) {
 		return null
 	}
 
@@ -246,7 +309,10 @@ function parseStyleAttribute(value: string | null): StyleDescriptor {
 	return result
 }
 
-function mergeStyles(base: StyleDescriptor, extension: StyleDescriptor): StyleDescriptor {
+function mergeStyles(
+	base: StyleDescriptor,
+	extension: StyleDescriptor,
+): StyleDescriptor {
 	return {
 		...base,
 		...extension,
@@ -275,7 +341,14 @@ function parseTransform(transformText: string | null): Matrix {
 		switch (command) {
 			case 'matrix': {
 				if (args.length >= 6) {
-					matrix = new Matrix(args[0], args[1], args[2], args[3], args[4], args[5])
+					matrix = new Matrix(
+						args[0],
+						args[1],
+						args[2],
+						args[3],
+						args[4],
+						args[5],
+					)
 				}
 				break
 			}
@@ -367,12 +440,14 @@ function normalizeStyle(
 	const fill = parseColor(style.fill)
 	const stroke = parseColor(style.stroke)
 	const fillRule = style.fillRule === 'evenodd' ? 'evenodd' : 'nonzero'
-	const lineCap = style.strokeLinecap === 'round' || style.strokeLinecap === 'square'
-		? style.strokeLinecap
-		: 'butt'
-	const lineJoin = style.strokeLinejoin === 'round' || style.strokeLinejoin === 'bevel'
-		? style.strokeLinejoin
-		: 'miter'
+	const lineCap =
+		style.strokeLinecap === 'round' || style.strokeLinecap === 'square'
+			? style.strokeLinecap
+			: 'butt'
+	const lineJoin =
+		style.strokeLinejoin === 'round' || style.strokeLinejoin === 'bevel'
+			? style.strokeLinejoin
+			: 'miter'
 
 	return {
 		fill,
@@ -380,7 +455,10 @@ function normalizeStyle(
 		strokeWidth: parseFloatSafe(style.strokeWidth, 1),
 		opacity: Math.max(0, Math.min(1, groupOpacity)),
 		fillOpacity: Math.max(0, Math.min(1, parseFloatSafe(style.fillOpacity, 1))),
-		strokeOpacity: Math.max(0, Math.min(1, parseFloatSafe(style.strokeOpacity, 1))),
+		strokeOpacity: Math.max(
+			0,
+			Math.min(1, parseFloatSafe(style.strokeOpacity, 1)),
+		),
 		fillRule,
 		lineCap,
 		lineJoin,
@@ -398,12 +476,15 @@ function parseNodeStyles(element: Element): StyleDescriptor {
 		strokeWidth: element.getAttribute('stroke-width') ?? inline.strokeWidth,
 		opacity: element.getAttribute('opacity') ?? inline.opacity,
 		fillOpacity: element.getAttribute('fill-opacity') ?? inline.fillOpacity,
-		strokeOpacity: element.getAttribute('stroke-opacity') ?? inline.strokeOpacity,
+		strokeOpacity: element.getAttribute('stroke-opacity') ??
+			inline.strokeOpacity,
 		fillRule: element.getAttribute('fill-rule') ?? inline.fillRule,
-		strokeLinecap: element.getAttribute('stroke-linecap') ?? inline.strokeLinecap,
-		strokeLinejoin: element.getAttribute('stroke-linejoin') ?? inline.strokeLinejoin,
-		strokeMiterlimit:
-			element.getAttribute('stroke-miterlimit') ?? inline.strokeMiterlimit,
+		strokeLinecap: element.getAttribute('stroke-linecap') ??
+			inline.strokeLinecap,
+		strokeLinejoin: element.getAttribute('stroke-linejoin') ??
+			inline.strokeLinejoin,
+		strokeMiterlimit: element.getAttribute('stroke-miterlimit') ??
+			inline.strokeMiterlimit,
 	}
 }
 
@@ -423,8 +504,14 @@ export function parseSvgGraphics(svgSource: string): ParsedSvgDocument {
 	}
 
 	const viewBox = parseViewBox(root.getAttribute('viewBox'))
-	const width = parseFloatSafe(root.getAttribute('width'), viewBox?.width ?? 1000)
-	const height = parseFloatSafe(root.getAttribute('height'), viewBox?.height ?? 1000)
+	const width = parseFloatSafe(
+		root.getAttribute('width'),
+		viewBox?.width ?? 1000,
+	)
+	const height = parseFloatSafe(
+		root.getAttribute('height'),
+		viewBox?.height ?? 1000,
+	)
 
 	const doc: ParsedSvgDocument = {
 		width,
@@ -574,4 +661,294 @@ export function parseSvgGraphics(svgSource: string): ParsedSvgDocument {
 	}
 
 	return doc
+}
+
+function serializeMatrix(matrix: Matrix): SerializedSvgMatrix {
+	return {
+		a: matrix.a,
+		b: matrix.b,
+		c: matrix.c,
+		d: matrix.d,
+		tx: matrix.tx,
+		ty: matrix.ty,
+	}
+}
+
+function hydrateMatrix(matrix: SerializedSvgMatrix): Matrix {
+	return new Matrix(
+		matrix.a,
+		matrix.b,
+		matrix.c,
+		matrix.d,
+		matrix.tx,
+		matrix.ty,
+	)
+}
+
+export function serializeParsedSvgDocument(
+	doc: ParsedSvgDocument,
+): SerializedParsedSvgDocument {
+	return {
+		width: doc.width,
+		height: doc.height,
+		viewBox: { ...doc.viewBox },
+		shapes: doc.shapes.map((shape) => ({
+			...shape,
+			matrix: serializeMatrix(shape.matrix),
+		})),
+	}
+}
+
+export function hydrateParsedSvgDocument(
+	serialized: SerializedParsedSvgDocument,
+): ParsedSvgDocument {
+	return {
+		width: serialized.width,
+		height: serialized.height,
+		viewBox: { ...serialized.viewBox },
+		shapes: serialized.shapes.map((shape) => ({
+			...shape,
+			matrix: hydrateMatrix(shape.matrix),
+		})) as ParsedSvgShape[],
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Polygon hole resolution
+// ---------------------------------------------------------------------------
+
+/**
+ * Tests whether point (px, py) is inside a polygon whose vertices are stored
+ * as a flat interleaved array [x0, y0, x1, y1, …].
+ * Uses the ray-casting (even-odd) algorithm.
+ */
+function isPointInFlatPolygon(
+	px: number,
+	py: number,
+	worldPoints: number[],
+): boolean {
+	const n = Math.floor(worldPoints.length / 2)
+	if (n < 3) return false
+
+	let inside = false
+	for (let i = 0, j = n - 1; i < n; j = i++) {
+		const xi = worldPoints[i * 2]
+		const yi = worldPoints[i * 2 + 1]
+		const xj = worldPoints[j * 2]
+		const yj = worldPoints[j * 2 + 1]
+		if (
+			(yi > py) !== (yj > py) &&
+			px < ((xj - xi) * (py - yi)) / (yj - yi) + xi
+		) {
+			inside = !inside
+		}
+	}
+	return inside
+}
+
+/**
+ * Transforms a polygon's local-space points to world space using the
+ * shape's matrix (a flat interleaved [x, y, …] array is returned).
+ */
+function polyToWorldSpace(shape: ParsedSvgPolyShape): number[] {
+	const m = shape.matrix
+	const pts = shape.points
+	const n = Math.floor(pts.length / 2)
+	const result = new Array<number>(pts.length)
+	for (let i = 0; i < n; i++) {
+		const lx = pts[i * 2]
+		const ly = pts[i * 2 + 1]
+		result[i * 2] = m.a * lx + m.c * ly + m.tx
+		result[i * 2 + 1] = m.b * lx + m.d * ly + m.ty
+	}
+	return result
+}
+
+/**
+ * Returns true when every vertex of `innerWorld` lies inside `outerWorld`.
+ * Both arrays are flat interleaved world-space points [x, y, …].
+ */
+function isPolyFullyInsidePoly(
+	innerWorld: number[],
+	outerWorld: number[],
+): boolean {
+	const n = Math.floor(innerWorld.length / 2)
+	if (n === 0) return false
+	for (let i = 0; i < n; i++) {
+		if (
+			!isPointInFlatPolygon(
+				innerWorld[i * 2],
+				innerWorld[i * 2 + 1],
+				outerWorld,
+			)
+		) {
+			return false
+		}
+	}
+	return true
+}
+
+/** Axis-aligned bounding-box area of a flat world-space point array. */
+function polyWorldBboxArea(worldPoints: number[]): number {
+	const n = Math.floor(worldPoints.length / 2)
+	if (n === 0) return 0
+	let minX = worldPoints[0]
+	let maxX = worldPoints[0]
+	let minY = worldPoints[1]
+	let maxY = worldPoints[1]
+	for (let i = 1; i < n; i++) {
+		const x = worldPoints[i * 2]
+		const y = worldPoints[i * 2 + 1]
+		if (x < minX) minX = x
+		else if (x > maxX) maxX = x
+		if (y < minY) minY = y
+		else if (y > maxY) maxY = y
+	}
+	return (maxX - minX) * (maxY - minY)
+}
+
+/**
+ * Transforms world-space points into the local coordinate space of a
+ * polygon whose matrix is `outerMatrix`.  Returns a flat [x, y, …] array.
+ */
+function worldToPolyLocalSpace(
+	worldPoints: number[],
+	outerMatrix: Matrix,
+): number[] {
+	const det = outerMatrix.a * outerMatrix.d - outerMatrix.b * outerMatrix.c
+	if (Math.abs(det) < 1e-10) return [...worldPoints]
+
+	const invD = 1 / det
+	const ia = outerMatrix.d * invD
+	const ib = -outerMatrix.b * invD
+	const ic = -outerMatrix.c * invD
+	const id = outerMatrix.a * invD
+	const itx =
+		(outerMatrix.c * outerMatrix.ty - outerMatrix.d * outerMatrix.tx) * invD
+	const ity =
+		(outerMatrix.b * outerMatrix.tx - outerMatrix.a * outerMatrix.ty) * invD
+
+	const n = Math.floor(worldPoints.length / 2)
+	const result = new Array<number>(worldPoints.length)
+	for (let i = 0; i < n; i++) {
+		const wx = worldPoints[i * 2]
+		const wy = worldPoints[i * 2 + 1]
+		result[i * 2] = ia * wx + ic * wy + itx
+		result[i * 2 + 1] = ib * wx + id * wy + ity
+	}
+	return result
+}
+
+/**
+ * Post-processes a parsed SVG document to detect `polygon` shapes that are
+ * geometrically fully contained within other `polygon` shapes and converts
+ * them into holes.
+ *
+ * **How it works**
+ * 1. For every closed `polygon` element, the vertices are projected to SVG
+ *    world space (applying each shape's accumulated transform matrix).
+ * 2. An O(n²) containment test (ray-casting) finds all (inner, outer) pairs.
+ * 3. Each inner polygon is assigned to its *direct* parent — the smallest
+ *    (by bounding-box area) polygon that fully contains it.  This handles
+ *    nested hierarchies correctly: a polygon inside C inside B only becomes a
+ *    hole of C, not of B.
+ * 4. The hole contour is stored in the *outer* polygon's `holes` array,
+ *    converted into the outer shape's **local** coordinate space so that the
+ *    renderer can pass it verbatim to `Graphics.poly()` inside the same draw
+ *    call.
+ *
+ * **Rendering**
+ * When a polygon has a non-empty `holes` array the renderer must draw all the
+ * hole contours as additional subpaths *before* calling `.fill()`, and must
+ * use `fillRule: 'evenodd'`.  PixiJS's even-odd rule then automatically
+ * punches transparent voids through the fill wherever a hole subpath overlaps
+ * the outer contour (donut / ring effect).
+ *
+ * **What is NOT changed**
+ * Inner polygons are not removed from `doc.shapes`; they keep their own
+ * `Graphics` objects so that hit-testing and per-zone colour painting in the
+ * coloring game continue to work.  The *visual* subtraction is achieved
+ * entirely through the outer polygon's fill.
+ *
+ * @param doc - The parsed SVG document returned by `parseSvgGraphics`.
+ * @returns A new document object with `holes` populated on the relevant shapes.
+ */
+export function resolvePolygonHoles(doc: ParsedSvgDocument): ParsedSvgDocument {
+	interface PolyEntry {
+		shapeIndex: number
+		shape: ParsedSvgPolyShape
+		worldPoints: number[]
+		worldArea: number
+	}
+
+	// Collect all closed polygon shapes (polylines are open paths, skip them).
+	const entries: PolyEntry[] = []
+	for (let i = 0; i < doc.shapes.length; i++) {
+		const shape = doc.shapes[i]
+		if (shape.type !== 'polygon') continue
+		const poly = shape as ParsedSvgPolyShape
+		if (poly.points.length < 6) continue // need ≥ 3 vertices (6 coords)
+		const worldPoints = polyToWorldSpace(poly)
+		entries.push({
+			shapeIndex: i,
+			shape: poly,
+			worldPoints,
+			worldArea: polyWorldBboxArea(worldPoints),
+		})
+	}
+
+	if (entries.length < 2) return doc
+
+	// For each polygon find its direct parent: the smallest polygon that
+	// fully contains it.  directParent[i] is an index into `entries` (or -1).
+	const directParent: number[] = new Array(entries.length).fill(-1)
+
+	for (let i = 0; i < entries.length; i++) {
+		const inner = entries[i]
+		let bestParentEntryIdx = -1
+		let bestParentArea = Infinity
+
+		for (let j = 0; j < entries.length; j++) {
+			if (i === j) continue
+			const outer = entries[j]
+
+			// A container must be strictly larger (by bbox area).
+			if (outer.worldArea <= inner.worldArea) continue
+
+			if (isPolyFullyInsidePoly(inner.worldPoints, outer.worldPoints)) {
+				if (outer.worldArea < bestParentArea) {
+					bestParentArea = outer.worldArea
+					bestParentEntryIdx = j
+				}
+			}
+		}
+
+		directParent[i] = bestParentEntryIdx
+	}
+
+	// Clone the shapes array so the original doc is not mutated.
+	const shapes = doc.shapes.map((s) => ({ ...s }))
+
+	for (let i = 0; i < entries.length; i++) {
+		const parentIdx = directParent[i]
+		if (parentIdx === -1) continue
+
+		const inner = entries[i]
+		const outer = entries[parentIdx]
+
+		// Express the inner contour in the outer polygon's local coordinate
+		// space so the renderer can call g.poly(hole) inside the same Graphics.
+		const holeInOuterLocal = worldToPolyLocalSpace(
+			inner.worldPoints,
+			outer.shape.matrix,
+		)
+
+		const outerShape = shapes[outer.shapeIndex] as ParsedSvgPolyShape
+		shapes[outer.shapeIndex] = {
+			...outerShape,
+			holes: [...(outerShape.holes ?? []), holeInOuterLocal],
+		}
+	}
+
+	return { ...doc, shapes }
 }
